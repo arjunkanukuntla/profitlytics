@@ -398,11 +398,11 @@ const App = () => {
                     </div>
                     <div>
                       <label style={{ fontSize: '0.7rem' }}>Conv %</label>
-                      <input type="number" value={plan.conversionRate.toFixed(2)} onChange={(e) => handlePlanChange(plan.id, 'conversionRate', parseFloat(e.target.value) || 0)} step="0.1" />
+                      <input type="number" value={plan.conversionRate || ''} onChange={(e) => handlePlanChange(plan.id, 'conversionRate', parseFloat(e.target.value) || 0)} step="0.1" />
                     </div>
                     <div>
                       <label style={{ fontSize: '0.7rem' }}>Count</label>
-                      <input type="number" value={plan.paidUsers} onChange={(e) => handlePlanChange(plan.id, 'paidUsers', parseFloat(e.target.value) || 0)} />
+                      <input type="number" value={plan.paidUsers || ''} onChange={(e) => handlePlanChange(plan.id, 'paidUsers', parseInt(e.target.value) || 0)} />
                     </div>
                   </div>
                 </div>
@@ -411,18 +411,18 @@ const App = () => {
 
             <div className="input-group">
               <label>Free Usage (units)</label>
-              <input type="number" value={freeUsage} onChange={(e) => setFreeUsage(parseFloat(e.target.value) || 0)} />
+              <input type="number" value={freeUsage || ''} onChange={(e) => setFreeUsage(parseFloat(e.target.value) || 0)} />
             </div>
 
             <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
               <label style={{ fontWeight: '700', color: 'white', marginBottom: '15px', display: 'block' }}>Fixed Expenses (Monthly)</label>
               <div className="input-group">
                 <label><Zap size={14} /> Marketing / Ads (₹)</label>
-                <input type="number" value={expenses.marketing} onChange={(e) => handleExpenseChange('marketing', e.target.value)} />
+                <input type="number" value={expenses.marketing || ''} onChange={(e) => handleExpenseChange('marketing', parseFloat(e.target.value) || 0)} />
               </div>
               <div className="input-group">
                 <label><Settings size={14} /> Servers & Tools (₹)</label>
-                <input type="number" value={expenses.other} onChange={(e) => handleExpenseChange('other', e.target.value)} />
+                <input type="number" value={expenses.other || ''} onChange={(e) => handleExpenseChange('other', parseFloat(e.target.value) || 0)} />
               </div>
             </div>
 
@@ -470,7 +470,7 @@ const App = () => {
                   <label style={{ fontSize: '0.75rem', fontWeight: '600' }}>Commission Rate (%)</label>
                   <input 
                     type="number" 
-                    value={commissionRate} 
+                    value={commissionRate || ''} 
                     onChange={(e) => setCommissionRate(parseFloat(e.target.value) || 0)} 
                     style={{ background: 'rgba(0,0,0,0.2)' }}
                   />
@@ -508,11 +508,20 @@ const App = () => {
                 <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
                   <div className="input-group">
                     <label>Monthly Churn Rate (%)</label>
-                    <input type="number" value={churnRate} onChange={(e) => setChurnRate(parseFloat(e.target.value) || 0)} step="0.1" />
+                    <input 
+                      type="number" 
+                      value={churnRate || ''} 
+                      onChange={(e) => setChurnRate(parseFloat(e.target.value) || 0)} 
+                      step="0.1" 
+                    />
                   </div>
                   <div className="input-group">
                     <label>Marketing CAC (₹ / user)</label>
-                    <input type="number" value={cac} onChange={(e) => setCac(parseFloat(e.target.value) || 0)} />
+                    <input 
+                      type="number" 
+                      value={cac || ''} 
+                      onChange={(e) => setCac(parseFloat(e.target.value) || 0)} 
+                    />
                   </div>
                   <p style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
                     These feed into the LTV and unit economics analysis on the dashboard.
