@@ -136,6 +136,7 @@ const App = () => {
     const operationalCost = totalPaidUsageCost + freeUsageCost + commission;
     const totalCost = operationalCost + totalExpenses;
     const profit = totalRevenue - totalCost;
+    const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;
 
     return { 
       revenue: totalRevenue, 
@@ -143,11 +144,54 @@ const App = () => {
       expenses: totalExpenses,
       totalCost, 
       profit,
+      margin,
       commission,
       freeUsers: Math.max(0, totalUsers - totalPaidUsersCount),
       totalPaidUsers: totalPaidUsersCount
     };
   }, [mode, unitCost, totalUsers, commissionRate, freeUsage, plans, expenses, isBaselineCostsForAll]);
+
+  const insights = useMemo(() => {
+    if (mode === 'total' || financials.revenue === 0) return [];
+    
+    const tips = [];
+    
+    // Commission Insight
+    if (commissionRate >= 15) {
+      tips.push({
+        type: 'warning',
+        text: `Platform commissions (${commissionRate}%) are consuming ₹${financials.commission.toLocaleString()} of your revenue.`,
+        advice: "Consider switching to lower commission payment gateways (like Razorpay 2%) to boost margins."
+      });
+    }
+
+    // Free Burn Insight
+    const freeCostRatio = (financials.freeUsers * freeUsage * unitCost) / (financials.revenue || 1);
+    if (freeCostRatio > 0.3) {
+      tips.push({
+        type: 'info',
+        text: "Your free tier usage costs are high relative to your current revenue.",
+        advice: "Try reducing the free usage quota or nudging more users to convert to paid plans."
+      });
+    }
+
+    // Profitability Insight
+    if (financials.profit < 0) {
+      tips.push({
+        type: 'error',
+        text: "Your current strategy result in a net loss.",
+        advice: "You can reach profitability either by increasing subscription prices or significantly improving your conversion rate."
+      });
+    } else if (financials.margin < 15) {
+      tips.push({
+        type: 'success',
+        text: "You are profitable, but your margins are thin.",
+        advice: "Focus on reducing operational unit costs to make the business more resilient."
+      });
+    }
+
+    return tips;
+  }, [financials, commissionRate, freeUsage, unitCost, mode]);
 
   const breakEven = useMemo(() => {
     if (mode === 'total' || totalUsers === 0) return null;
@@ -329,19 +373,29 @@ const App = () => {
         )}
       </aside>
 
-      <main className="main-content">
-        <div className="stats-grid">
+      {/* Main Content */}
+      <main className="main-stats">
+        {/* Top Cards */}
+        <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
           <div className="card stat-card">
-            <div className="stat-label">Gross Revenue</div>
-            <div className="stat-value">₹ {financials.revenue.toLocaleString()}</div>
+            <span className="stat-label">GROSS REVENUE</span>
+            <span className="stat-value">₹{financials.revenue.toLocaleString()}</span>
           </div>
           <div className="card stat-card">
-            <div className="stat-label">Total Burn (Op + Fix)</div>
-            <div className="stat-value">₹ {financials.totalCost.toLocaleString()}</div>
+            <span className="stat-label">TOTAL BURN (OP + FIX)</span>
+            <span className="stat-value">₹{financials.totalCost.toLocaleString()}</span>
           </div>
           <div className="card stat-card">
-            <div className="stat-label">Net Profit</div>
-            <div className={`stat-value ${financials.profit >= 0 ? 'profit-positive' : 'profit-negative'}`}>₹ {financials.profit.toLocaleString()}</div>
+            <span className="stat-label">NET PROFIT</span>
+            <span className={`stat-value ${financials.profit >= 0 ? 'text-success' : 'text-error'}`}>
+              ₹{financials.profit.toLocaleString()}
+            </span>
+          </div>
+          <div className="card stat-card">
+            <span className="stat-label">NET MARGIN (%)</span>
+            <span className={`stat-value ${financials.margin >= 0 ? 'text-success' : 'text-error'}`}>
+              {financials.margin.toFixed(2)}%
+            </span>
           </div>
         </div>
 
