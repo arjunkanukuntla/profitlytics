@@ -1,12 +1,16 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   BarChart3, 
   TrendingUp, 
-  AlertCircle, 
   Calculator, 
   Users, 
   CreditCard,
-  Lightbulb
+  Target,
+  Plus,
+  Trash2,
+  Settings,
+  DollarSign,
+  Zap
 } from 'lucide-react';
 import {
   Chart as ChartJS,
@@ -30,274 +34,253 @@ ChartJS.register(
 
 const App = () => {
   const [mode, setMode] = useState('paid'); // 'total' or 'paid'
-  const [inputs, setInputs] = useState({
-    totalUsers: 1000,
-    unitCost: 2.5,
-    paidPrice: 199,
-    conversionRate: 2,
-    paidUsers: 20, // Added paidUsers to state
-    paidUsage: 20,
-    freeUsage: 1,
-    commissionRate: 2
+  const [unitCost, setUnitCost] = useState(2.5);
+  const [totalUsers, setTotalUsers] = useState(1000);
+  const [commissionRate, setCommissionRate] = useState(15);
+  const [freeUsage, setFreeUsage] = useState(1);
+  
+  const [plans, setPlans] = useState([
+    { id: 1, name: 'Subscription 1', price: 199, conversionRate: 2, usage: 20, paidUsers: 20 }
+  ]);
+
+  const [expenses, setExpenses] = useState({
+    marketing: 0,
+    other: 0
   });
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    const val = parseFloat(value) || 0;
-    
-    setInputs(prev => {
-      const newInputs = { ...prev, [name]: val };
-      
-      // Auto-sync logic for Conversion Rate and Paid Users
-      if (name === 'conversionRate') {
-        newInputs.paidUsers = Math.round(prev.totalUsers * (val / 100));
-      } else if (name === 'paidUsers') {
-        newInputs.conversionRate = prev.totalUsers > 0 ? (val / prev.totalUsers) * 100 : 0;
-      } else if (name === 'totalUsers') {
-        // Recalculate paid users based on conversion rate if total users change
-        newInputs.paidUsers = Math.round(val * (prev.conversionRate / 100));
+  const updateAllPlansForTotalUsers = (newTotal) => {
+    setPlans(prev => prev.map(plan => ({
+      ...plan,
+      paidUsers: Math.round(newTotal * (plan.conversionRate / 100))
+    })));
+  };
+
+  const handleTotalUsersChange = (e) => {
+    const val = parseFloat(e.target.value) || 0;
+    setTotalUsers(val);
+    // SCALE ALL PLANS based on their conversion rate
+    setPlans(prev => prev.map(plan => ({
+      ...plan,
+      paidUsers: Math.round(val * (plan.conversionRate / 100))
+    })));
+  };
+
+  const handlePlanChange = (id, field, value) => {
+    setPlans(prev => prev.map(plan => {
+      if (plan.id === id) {
+        const updatedPlan = { ...plan, [field]: value };
+        // Sync logic for paidUsers and conversionRate within the plan
+        if (field === 'conversionRate') {
+          updatedPlan.paidUsers = Math.round(totalUsers * (parseFloat(value) / 100)) || 0;
+        } else if (field === 'paidUsers') {
+          updatedPlan.conversionRate = totalUsers > 0 ? (parseFloat(value) / totalUsers) * 100 : 0;
+        }
+        return updatedPlan;
       }
-      
-      return newInputs;
-    });
+      return plan;
+    }));
+  };
+
+  const addPlan = () => {
+    const newId = plans.length > 0 ? Math.max(...plans.map(p => p.id)) + 1 : 1;
+    setPlans([...plans, { 
+      id: newId, 
+      name: `Subscription ${newId}`, 
+      price: 499, 
+      conversionRate: 1, 
+      usage: 50, 
+      paidUsers: Math.round(totalUsers * 0.01) 
+    }]);
+  };
+
+  const removePlan = (id) => {
+    if (plans.length > 1) {
+      setPlans(plans.filter(p => p.id !== id));
+    }
+  };
+
+  const handleExpenseChange = (field, value) => {
+    setExpenses(prev => ({ ...prev, [field]: parseFloat(value) || 0 }));
   };
 
   const financials = useMemo(() => {
-    const { 
-      totalUsers, unitCost, paidPrice, 
-      paidUsers, paidUsage, freeUsage, 
-      commissionRate 
-    } = inputs;
-
     if (mode === 'total') {
       const totalCost = totalUsers * unitCost;
-      return {
-        revenue: 0,
-        commission: 0,
-        totalCost,
-        profit: -totalCost,
-        paidCost: 0,
-        freeCost: totalCost
-      };
-    } else {
-      const freeUsers = totalUsers - paidUsers;
-
-      const revenue = paidUsers * paidPrice;
-      const commission = revenue * (commissionRate / 100);
-      const paidCost = paidUsers * paidUsage * unitCost;
-      const freeCost = freeUsers * freeUsage * unitCost;
-      const totalCost = paidCost + freeCost;
-      const profit = revenue - commission - totalCost;
-
-      return {
-        revenue,
-        commission,
-        totalCost,
-        profit,
-        paidCost,
-        freeCost
+      const totalExpenses = expenses.marketing + expenses.other;
+      return { 
+        revenue: 0, 
+        opCost: totalCost, 
+        expenses: totalExpenses,
+        totalCost: totalCost + totalExpenses, 
+        profit: -(totalCost + totalExpenses) 
       };
     }
-  }, [inputs, mode]);
+
+    let totalRevenue = 0;
+    let totalPaidUsageCost = 0;
+    let totalPaidUsersCount = 0;
+
+    plans.forEach(plan => {
+      totalRevenue += plan.paidUsers * plan.price;
+      totalPaidUsageCost += plan.paidUsers * plan.usage * unitCost;
+      totalPaidUsersCount += plan.paidUsers;
+    });
+
+    const freeUsageCost = totalUsers * freeUsage * unitCost;
+    const commission = totalRevenue * (commissionRate / 100);
+    const totalExpenses = expenses.marketing + expenses.other;
+    
+    const operationalCost = totalPaidUsageCost + freeUsageCost + commission;
+    const totalCost = operationalCost + totalExpenses;
+    const profit = totalRevenue - totalCost;
+
+    return { 
+      revenue: totalRevenue, 
+      opCost: operationalCost, 
+      expenses: totalExpenses,
+      totalCost, 
+      profit,
+      commission,
+      freeUsers: Math.max(0, totalUsers - totalPaidUsersCount),
+      totalPaidUsers: totalPaidUsersCount
+    };
+  }, [mode, unitCost, totalUsers, commissionRate, freeUsage, plans, expenses]);
+
+  const breakEven = useMemo(() => {
+    if (mode === 'total' || totalUsers === 0) return null;
+
+    let totalContributionMargin = 0;
+    let currentTotalConversion = 0;
+
+    plans.forEach(plan => {
+      const planConv = plan.conversionRate / 100;
+      currentTotalConversion += planConv;
+      
+      const revenuePerConvertedUser = plan.price * (1 - commissionRate / 100);
+      const costPerConvertedUser = plan.usage * unitCost;
+      
+      // In the additive model, we don't "save" the free cost when a user converts
+      totalContributionMargin += planConv * (revenuePerConvertedUser - costPerConvertedUser);
+    });
+
+    const fixedBurn = financials.expenses + (totalUsers * freeUsage * unitCost);
+
+    if (totalContributionMargin <= 0) return { unreachable: true };
+
+    const totalPaidUsers = plans.reduce((sum, p) => sum + p.paidUsers, 0);
+    const avgContributionPerPaidUser = totalPaidUsers > 0 ? (totalContributionMargin / (totalPaidUsers / totalUsers)) : 0;
+    
+    const requiredTotalConversion = fixedBurn / (totalUsers * avgContributionPerPaidUser);
+
+    return {
+      users: Math.ceil(fixedBurn / (avgContributionPerPaidUser || 1)),
+      conversion: (requiredTotalConversion * 100).toFixed(2)
+    };
+  }, [mode, plans, expenses, unitCost, totalUsers, freeUsage, commissionRate, financials.expenses]);
 
   const chartData = {
-    labels: mode === 'total' ? ['Total Cost'] : ['Revenue', 'Commission', 'Operation Costs', 'Net Profit'],
+    labels: mode === 'total' ? ['Op Costs', 'Fixed Expenses'] : ['Revenue', 'Comm + Op Cost', 'Fixed Expenses', 'Net Profit'],
     datasets: [
       {
         label: 'Financials (₹)',
         data: mode === 'total' 
-          ? [financials.totalCost] 
-          : [financials.revenue, financials.commission, financials.totalCost, financials.profit],
+          ? [financials.opCost, financials.expenses] 
+          : [financials.revenue, financials.opCost, financials.expenses, financials.profit],
         backgroundColor: mode === 'total' 
-          ? ['#ef4444'] 
-          : ['#6366f1', '#f59e0b', '#ef4444', financials.profit >= 0 ? '#10b981' : '#ef4444'],
+          ? ['#ef4444', '#f59e0b'] 
+          : ['#6366f1', '#ef4444', '#f59e0b', financials.profit >= 0 ? '#10b981' : '#ef4444'],
         borderRadius: 8,
       },
     ],
   };
 
-  const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: { display: false },
-      tooltip: {
-        backgroundColor: 'rgba(0, 0, 0, 0.8)',
-        titleFont: { family: 'Outfit' },
-        bodyFont: { family: 'Outfit' },
-      }
-    },
-    scales: {
-      y: {
-        beginAtZero: true,
-        grid: { color: 'rgba(255, 255, 255, 0.1)' },
-        ticks: { color: '#94a3b8', font: { family: 'Outfit' } }
-      },
-      x: {
-        grid: { display: false },
-        ticks: { color: '#94a3b8', font: { family: 'Outfit' } }
-      }
-    }
-  };
-
-  const getStrategy = () => {
-    const { profit, revenue, totalCost } = financials;
-    const { paidPrice, freeUsage, unitCost } = inputs;
-    const profitMargin = revenue > 0 ? (profit / revenue) * 100 : -100;
-
-    if (mode === 'total') {
-      return {
-        title: "Monetization Required",
-        text: "You are currently in cost-only mode. Scaling without a revenue model will lead to high burn.",
-        detail: "Switch to 'Free vs Paid' to model your subscription strategy.",
-        color: "#f59e0b"
-      };
-    }
-
-    if (profit < 0) {
-      if (paidPrice < (totalCost / (revenue / paidPrice || 1))) {
-        return {
-          title: "Pricing Underflow",
-          text: "Your paid plan price is too low to cover operational costs per user.",
-          detail: "Increase Paid Plan Price or reduce usage quota.",
-          color: "#ef4444"
-        };
-      }
-      if (freeUsage * unitCost > 5) {
-        return {
-          title: "High Free Burn",
-          text: "Free user usage is eating up your entire revenue pool.",
-          detail: "Reduce Free Usage quota immediately.",
-          color: "#ef4444"
-        };
-      }
-      return {
-        title: "Negative Growth",
-        text: "The current model is not sustainable at this conversion rate.",
-        detail: "Optimize conversion or reduce unit acquisition costs.",
-        color: "#ef4444"
-      };
-    }
-
-    if (profitMargin < 15) {
-      return {
-        title: "Thin Margins",
-        text: "You are profitable, but platform commissions are taking a large chunk.",
-        detail: "Consider switching to lower commission payment gateways (like Razorpay 2%).",
-        color: "#f59e0b"
-      };
-    }
-
-    return {
-      title: "Scale Ready",
-      text: "Your unit economics are healthy with strong margins.",
-      detail: "Action: Focus on aggressive user acquisition and scaling.",
-      color: "#10b981"
-    };
-  };
-
-  const strategy = getStrategy();
-
   return (
     <div className="dashboard">
-      {/* Sidebar */}
-      <aside className="card inputs-sidebar">
+      <aside className="card inputs-sidebar" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
           <Calculator className="text-secondary" size={24} />
-          <h1>Revenue Engine</h1>
+          <h1>Profitlyitcs</h1>
         </div>
 
         <div className="mode-toggle">
-          <button 
-            className={`mode-btn ${mode === 'total' ? 'active' : ''}`}
-            onClick={() => setMode('total')}
-          >
-            Total Cost
-          </button>
-          <button 
-            className={`mode-btn ${mode === 'paid' ? 'active' : ''}`}
-            onClick={() => setMode('paid')}
-          >
-            Free vs Paid
-          </button>
+          <button className={`mode-btn ${mode === 'total' ? 'active' : ''}`} onClick={() => setMode('total')}>Total Cost</button>
+          <button className={`mode-btn ${mode === 'paid' ? 'active' : ''}`} onClick={() => setMode('paid')}>Free vs Paid</button>
         </div>
 
         <div className="input-group">
-          <label><Users size={14} style={{ marginRight: '5px' }} /> Total Users</label>
-          <input 
-            type="number" 
-            name="totalUsers" 
-            value={inputs.totalUsers} 
-            onChange={handleInputChange} 
-          />
+          <label><Users size={14} /> Total Users</label>
+          <input type="number" value={totalUsers} onChange={handleTotalUsersChange} />
         </div>
 
         <div className="input-group">
-          <label><TrendingUp size={14} style={{ marginRight: '5px' }} /> Unit Cost (₹)</label>
-          <input 
-            type="number" 
-            name="unitCost" 
-            value={inputs.unitCost} 
-            onChange={handleInputChange} 
-            step="0.1"
-          />
+          <label><TrendingUp size={14} /> Unit Cost (₹)</label>
+          <input type="number" value={unitCost} onChange={(e) => setUnitCost(parseFloat(e.target.value) || 0)} step="0.1" />
         </div>
 
         {mode === 'paid' && (
           <>
-            <div className="input-group">
-              <label><CreditCard size={14} style={{ marginRight: '5px' }} /> Paid Plan Price (₹)</label>
-              <input 
-                type="number" 
-                name="paidPrice" 
-                value={inputs.paidPrice} 
-                onChange={handleInputChange} 
-              />
+            <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                <label style={{ margin: 0, fontWeight: '700', color: 'white' }}>Subscription Tiers</label>
+                <button onClick={addPlan} className="mode-btn" style={{ padding: '4px 8px', fontSize: '0.7rem' }}>
+                  <Plus size={12} /> Add Plan
+                </button>
+              </div>
+              
+              {plans.map((plan) => (
+                <div key={plan.id} className="card" style={{ marginBottom: '15px', padding: '12px', background: 'rgba(255,255,255,0.02)' }}>
+                  <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                    <input 
+                      style={{ background: 'transparent', border: 'none', borderBottom: '1px solid var(--glass-border)', padding: '2px', fontSize: '0.9rem', width: '100%', fontWeight: '600' }}
+                      value={plan.name}
+                      onChange={(e) => handlePlanChange(plan.id, 'name', e.target.value)}
+                    />
+                    <button onClick={() => removePlan(plan.id)} style={{ background: 'transparent', border: 'none', color: 'var(--error-color)', cursor: 'pointer' }}>
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <div>
+                      <label style={{ fontSize: '0.7rem' }}>Price (₹)</label>
+                      <input type="number" value={plan.price} onChange={(e) => handlePlanChange(plan.id, 'price', parseFloat(e.target.value) || 0)} />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '0.7rem' }}>Units</label>
+                      <input type="number" value={plan.usage} onChange={(e) => handlePlanChange(plan.id, 'usage', parseFloat(e.target.value) || 0)} />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '0.7rem' }}>Conv %</label>
+                      <input type="number" value={plan.conversionRate.toFixed(2)} onChange={(e) => handlePlanChange(plan.id, 'conversionRate', parseFloat(e.target.value) || 0)} step="0.1" />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '0.7rem' }}>Count</label>
+                      <input type="number" value={plan.paidUsers} onChange={(e) => handlePlanChange(plan.id, 'paidUsers', parseFloat(e.target.value) || 0)} />
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="input-group">
-              <label>Conversion Rate (%)</label>
-              <input 
-                type="number" 
-                name="conversionRate" 
-                value={inputs.conversionRate.toFixed(2)} 
-                onChange={handleInputChange} 
-                step="0.1"
-              />
-            </div>
-            <div className="input-group">
-              <label>Paid Users (Count)</label>
-              <input 
-                type="number" 
-                name="paidUsers" 
-                value={inputs.paidUsers} 
-                onChange={handleInputChange} 
-              />
-            </div>
-            <div className="input-group">
-              <label>Paid Usage (units)</label>
-              <input 
-                type="number" 
-                name="paidUsage" 
-                value={inputs.paidUsage} 
-                onChange={handleInputChange} 
-              />
-            </div>
+
             <div className="input-group">
               <label>Free Usage (units)</label>
-              <input 
-                type="number" 
-                name="freeUsage" 
-                value={inputs.freeUsage} 
-                onChange={handleInputChange} 
-              />
+              <input type="number" value={freeUsage} onChange={(e) => setFreeUsage(parseFloat(e.target.value) || 0)} />
             </div>
+
+            <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
+              <label style={{ fontWeight: '700', color: 'white', marginBottom: '15px', display: 'block' }}>Fixed Expenses (Monthly)</label>
+              <div className="input-group">
+                <label><Zap size={14} /> Marketing / Ads (₹)</label>
+                <input type="number" value={expenses.marketing} onChange={(e) => handleExpenseChange('marketing', e.target.value)} />
+              </div>
+              <div className="input-group">
+                <label><Settings size={14} /> Servers & Tools (₹)</label>
+                <input type="number" value={expenses.other} onChange={(e) => handleExpenseChange('other', e.target.value)} />
+              </div>
+            </div>
+
             <div className="input-group">
-              <label>Platform Commission</label>
-              <select 
-                name="commissionRate" 
-                value={inputs.commissionRate} 
-                onChange={handleInputChange}
-              >
+              <label>Platform Commission (%)</label>
+              <select value={commissionRate} onChange={(e) => setCommissionRate(parseFloat(e.target.value) || 0)}>
                 <option value="15">PlayStore (15%)</option>
                 <option value="30">AppStore (30%)</option>
                 <option value="2">Razorpay (2%)</option>
@@ -308,41 +291,64 @@ const App = () => {
         )}
       </aside>
 
-      {/* Main Content */}
       <main className="main-content">
         <div className="stats-grid">
           <div className="card stat-card">
-            <div className="stat-label">Total Revenue</div>
+            <div className="stat-label">Gross Revenue</div>
             <div className="stat-value">₹ {financials.revenue.toLocaleString()}</div>
           </div>
           <div className="card stat-card">
-            <div className="stat-label">Total Costs</div>
+            <div className="stat-label">Total Burn (Op + Fix)</div>
             <div className="stat-value">₹ {financials.totalCost.toLocaleString()}</div>
           </div>
           <div className="card stat-card">
             <div className="stat-label">Net Profit</div>
-            <div className={`stat-value ${financials.profit >= 0 ? 'profit-positive' : 'profit-negative'}`}>
-              ₹ {financials.profit.toLocaleString()}
-            </div>
+            <div className={`stat-value ${financials.profit >= 0 ? 'profit-positive' : 'profit-negative'}`}>₹ {financials.profit.toLocaleString()}</div>
           </div>
         </div>
 
         <div className="card chart-card">
-          <div className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <BarChart3 size={16} /> Financial Breakdown
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+            <div className="stat-label"><BarChart3 size={16} /> Financial Breakdown</div>
+            {mode === 'paid' && breakEven && !breakEven.unreachable && (
+              <div className="strategy-title" style={{ margin: 0, fontSize: '0.8rem', color: '#6366f1' }}>
+                <Target size={14} /> Break-even: {breakEven.conversion}% total conversion
+              </div>
+            )}
           </div>
           <div className="chart-container">
-            <Bar data={chartData} options={chartOptions} />
+            <Bar data={chartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
           </div>
         </div>
 
-        <div className="card strategy-card" style={{ borderLeftColor: strategy.color }}>
-          <div className="strategy-title">
-            <Lightbulb size={20} color={strategy.color} /> {strategy.title}
+        {mode === 'paid' && breakEven && (
+          <div className="card" style={{ borderLeft: '4px solid #6366f1', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div className="strategy-title" style={{ marginBottom: '4px' }}><Target size={18} color="#6366f1" /> Break-even Analysis</div>
+              <div className="strategy-text">
+                {breakEven.unreachable ? (
+                  "Your current pricing/cost structure cannot reach break-even. Contribution margin is negative."
+                ) : (
+                  <>To cover all fixed expenses (₹{financials.expenses.toLocaleString()}) and operational costs, you need a total of <strong>{breakEven.users.toLocaleString()} users</strong> at your current conversion mix.</>
+                )}
+              </div>
+            </div>
           </div>
-          <p className="strategy-text">{strategy.text}</p>
-          <div style={{ marginTop: '10px', fontWeight: '600', color: strategy.color }}>
-            {strategy.detail}
+        )}
+
+        <div className="card strategy-card" style={{ borderLeftColor: financials.profit >= 0 ? '#10b981' : '#ef4444' }}>
+          <div className="strategy-title">
+            <DollarSign size={20} color={financials.profit >= 0 ? '#10b981' : '#ef4444'} /> 
+            {financials.profit >= 0 ? "Profitable Strategy" : "Burndown Warning"}
+          </div>
+          <div className="strategy-text">
+            {financials.profit >= 0 
+              ? `You are currently generating ₹${financials.profit.toLocaleString()} in net profit after all expenses.`
+              : `Your current configuration results in a monthly loss of ₹${Math.abs(financials.profit).toLocaleString()}.`
+            }
+          </div>
+          <div style={{ marginTop: '10px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            Breakdown: Revenue (₹{financials.revenue.toLocaleString()}) - Op Costs (₹{financials.opCost.toLocaleString()}) - Fixed Expenses (₹{financials.expenses.toLocaleString()})
           </div>
         </div>
       </main>

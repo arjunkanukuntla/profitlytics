@@ -1,0 +1,22 @@
+﻿
+Name              Mode   L
+                         a
+                         s
+                         t
+                         W
+                         r
+                         i
+                         t
+                         e
+                         T
+                         i
+                         m
+                         e
+----              ----   -
+.git              darh-l 0
+.vite             dar--l 0
+node_modules      dar--l 0
+src               dar--l 0
+root_contents.txt -a---- 0
+
+
