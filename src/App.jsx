@@ -48,6 +48,8 @@ const App = () => {
     other: 0
   });
 
+  const [isBaselineCostsForAll, setIsBaselineCostsForAll] = useState(true);
+
   const updateAllPlansForTotalUsers = (newTotal) => {
     setPlans(prev => prev.map(plan => ({
       ...plan,
@@ -126,7 +128,8 @@ const App = () => {
       totalPaidUsersCount += plan.paidUsers;
     });
 
-    const freeUsageCost = totalUsers * freeUsage * unitCost;
+    const freeUsersToCharge = isBaselineCostsForAll ? totalUsers : Math.max(0, totalUsers - totalPaidUsersCount);
+    const freeUsageCost = freeUsersToCharge * freeUsage * unitCost;
     const commission = totalRevenue * (commissionRate / 100);
     const totalExpenses = expenses.marketing + expenses.other;
     
@@ -144,7 +147,7 @@ const App = () => {
       freeUsers: Math.max(0, totalUsers - totalPaidUsersCount),
       totalPaidUsers: totalPaidUsersCount
     };
-  }, [mode, unitCost, totalUsers, commissionRate, freeUsage, plans, expenses]);
+  }, [mode, unitCost, totalUsers, commissionRate, freeUsage, plans, expenses, isBaselineCostsForAll]);
 
   const breakEven = useMemo(() => {
     if (mode === 'total' || totalUsers === 0) return null;
@@ -159,24 +162,33 @@ const App = () => {
       const revenuePerConvertedUser = plan.price * (1 - commissionRate / 100);
       const costPerConvertedUser = plan.usage * unitCost;
       
-      // In the additive model, we don't "save" the free cost when a user converts
-      totalContributionMargin += planConv * (revenuePerConvertedUser - costPerConvertedUser);
+      // If NOT baseline for all, we "save" the free usage cost when a user converts
+      // If it IS baseline for all, converting doesn't remove the baseline cost
+      const freeCostSaved = isBaselineCostsForAll ? 0 : (freeUsage * unitCost);
+      totalContributionMargin += planConv * (revenuePerConvertedUser - costPerConvertedUser + freeCostSaved);
     });
 
     const fixedBurn = financials.expenses + (totalUsers * freeUsage * unitCost);
+    // Baseline costs that never change regardless of conversion
+    const absoluteFixedBurn = financials.expenses + (isBaselineCostsForAll ? (totalUsers * freeUsage * unitCost) : 0);
+    // Variable component that depends on total users (if independent model)
+    const baseFreeCostIfIndependent = isBaselineCostsForAll ? 0 : (totalUsers * freeUsage * unitCost);
 
     if (totalContributionMargin <= 0) return { unreachable: true };
 
     const totalPaidUsers = plans.reduce((sum, p) => sum + p.paidUsers, 0);
-    const avgContributionPerPaidUser = totalPaidUsers > 0 ? (totalContributionMargin / (totalPaidUsers / totalUsers)) : 0;
+    const avgContributionPerPaidUser = totalPaidUsers > 0 ? (totalContributionMargin / (totalPaidUsers / totalUsers)) : (totalContributionMargin / (currentTotalConversion || 1));
     
-    const requiredTotalConversion = fixedBurn / (totalUsers * avgContributionPerPaidUser);
+    // Profit = (TotalUsers * Conv * AvgContribution) - AbsoluteFixedBurn - BaseFreeCostIfIndependent = 0
+    // (T * C * AvgContrib) = AbsoluteFixedBurn + BaseFreeCostIfIndependent
+    const targetNumerator = absoluteFixedBurn + baseFreeCostIfIndependent;
+    const requiredTotalConversion = targetNumerator / (totalUsers * (avgContributionPerPaidUser || 1));
 
     return {
-      users: Math.ceil(fixedBurn / (avgContributionPerPaidUser || 1)),
+      users: Math.ceil(targetNumerator / (avgContributionPerPaidUser || 1)),
       conversion: (requiredTotalConversion * 100).toFixed(2)
     };
-  }, [mode, plans, expenses, unitCost, totalUsers, freeUsage, commissionRate, financials.expenses]);
+  }, [mode, plans, expenses, unitCost, totalUsers, freeUsage, commissionRate, financials.expenses, isBaselineCostsForAll]);
 
   const chartData = {
     labels: mode === 'total' ? ['Op Costs', 'Fixed Expenses'] : ['Revenue', 'Comm + Op Cost', 'Fixed Expenses', 'Net Profit'],
@@ -199,7 +211,7 @@ const App = () => {
       <aside className="card inputs-sidebar" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
           <Calculator className="text-secondary" size={24} />
-          <h1>Profitlyitcs</h1>
+          <h1>Profitlytics</h1>
         </div>
 
         <div className="mode-toggle">
@@ -219,6 +231,32 @@ const App = () => {
 
         {mode === 'paid' && (
           <>
+            <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
+              <label style={{ fontWeight: '700', color: 'white', marginBottom: '10px', display: 'block' }}>User Cost Model</label>
+              <div className="mode-toggle" style={{ marginBottom: '10px' }}>
+                <button 
+                  className={`mode-btn ${!isBaselineCostsForAll ? 'active' : ''}`} 
+                  onClick={() => setIsBaselineCostsForAll(false)}
+                  style={{ fontSize: '0.7rem' }}
+                >
+                  Independent
+                </button>
+                <button 
+                  className={`mode-btn ${isBaselineCostsForAll ? 'active' : ''}`} 
+                  onClick={() => setIsBaselineCostsForAll(true)}
+                  style={{ fontSize: '0.7rem' }}
+                >
+                  Included
+                </button>
+              </div>
+              <p style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: '1.4', fontStyle: 'italic', marginBottom: '20px' }}>
+                {isBaselineCostsForAll 
+                  ? "Every paid user starts as a free user. Base usage is counted for the entire audience."
+                  : "Paid users are removed from the free pool. Costs are independent."
+                }
+              </p>
+            </div>
+
             <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                 <label style={{ margin: 0, fontWeight: '700', color: 'white' }}>Subscription Tiers</label>
