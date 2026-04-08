@@ -141,15 +141,15 @@ const App = () => {
 
   const financials = useMemo(() => {
     if (mode === 'total') {
-      const totalCost = totalUsers * unitCost;
       const totalExpenses = expenses.marketing + expenses.other;
+      const totalCost = (totalUsers * unitCost) + (totalUsers * freeUsage * unitCost) + totalExpenses;
       return { 
         revenue: 0, 
         netRevenue: 0,
-        opCost: totalCost, 
+        opCost: (totalUsers * unitCost) + (totalUsers * freeUsage * unitCost), 
         expenses: totalExpenses,
-        totalCost: totalCost + totalExpenses, 
-        profit: -(totalCost + totalExpenses),
+        totalCost, 
+        profit: -totalCost,
         margin: 0,
         commission: 0,
         freeUsers: totalUsers,
@@ -340,213 +340,213 @@ const App = () => {
           <input type="number" value={unitCost} onChange={(e) => setUnitCost(parseFloat(e.target.value) || 0)} step="0.1" />
         </div>
 
-        {mode === 'paid' && (
-          <>
-            <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
-              <label style={{ fontWeight: '700', color: 'white', marginBottom: '10px', display: 'block' }}>User Cost Model</label>
-              <div className="mode-toggle" style={{ marginBottom: '10px' }}>
-                <button 
-                  className={`mode-btn ${!isBaselineCostsForAll ? 'active' : ''}`} 
-                  onClick={() => setIsBaselineCostsForAll(false)}
-                  style={{ fontSize: '0.7rem' }}
-                >
-                  Independent
-                </button>
-                <button 
-                  className={`mode-btn ${isBaselineCostsForAll ? 'active' : ''}`} 
-                  onClick={() => setIsBaselineCostsForAll(true)}
-                  style={{ fontSize: '0.7rem' }}
-                >
-                  Included
-                </button>
-              </div>
-              <p style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: '1.4', fontStyle: 'italic', marginBottom: '20px' }}>
-                {isBaselineCostsForAll 
-                  ? "Every paid user starts as a free user. Base usage is counted for the entire audience."
-                  : "Paid users are removed from the free pool. Costs are independent."
-                }
-              </p>
-            </div>
+        <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
+          <label style={{ fontWeight: '700', color: 'white', marginBottom: '10px', display: 'block' }}>User Cost Model</label>
+          <div className="mode-toggle" style={{ marginBottom: '10px' }}>
+            <button 
+              className={`mode-btn ${!isBaselineCostsForAll ? 'active' : ''}`} 
+              onClick={() => setIsBaselineCostsForAll(false)}
+              style={{ fontSize: '0.7rem' }}
+            >
+              Independent
+            </button>
+            <button 
+              className={`mode-btn ${isBaselineCostsForAll ? 'active' : ''}`} 
+              onClick={() => setIsBaselineCostsForAll(true)}
+              style={{ fontSize: '0.7rem' }}
+            >
+              Included
+            </button>
+          </div>
+          <p style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: '1.4', fontStyle: 'italic', marginBottom: '20px' }}>
+            {isBaselineCostsForAll 
+              ? "Every paid user starts as a free user. Base usage is counted for the entire audience."
+              : "Paid users are removed from the free pool. Costs are independent."
+            }
+          </p>
+        </div>
 
-            <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-                <label style={{ margin: 0, fontWeight: '700', color: 'white' }}>Subscription Tiers</label>
-                <button onClick={addPlan} className="mode-btn" style={{ padding: '4px 8px', fontSize: '0.7rem' }}>
-                  <Plus size={12} /> Add Plan
-                </button>
-              </div>
-              
-              {plans.map((plan) => (
-                <div key={plan.id} className="card" style={{ marginBottom: '15px', padding: '12px', background: 'rgba(255,255,255,0.02)' }}>
-                  <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-                    <input 
-                      style={{ background: 'transparent', border: 'none', borderBottom: '1px solid var(--glass-border)', padding: '2px', fontSize: '0.9rem', width: '100%', fontWeight: '600' }}
-                      value={plan.name}
-                      onChange={(e) => handlePlanChange(plan.id, 'name', e.target.value)}
-                    />
-                    <button onClick={() => removePlan(plan.id)} style={{ background: 'transparent', border: 'none', color: 'var(--error-color)', cursor: 'pointer' }}>
-                      <Trash2 size={14} />
-                    </button>
+        {mode === 'paid' && (
+          <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+              <label style={{ margin: 0, fontWeight: '700', color: 'white' }}>Subscription Tiers</label>
+              <button onClick={addPlan} className="mode-btn" style={{ padding: '4px 8px', fontSize: '0.7rem' }}>
+                <Plus size={12} /> Add Plan
+              </button>
+            </div>
+            
+            {plans.map((plan) => (
+              <div key={plan.id} className="card" style={{ marginBottom: '15px', padding: '12px', background: 'rgba(255,255,255,0.02)' }}>
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                  <input 
+                    style={{ background: 'transparent', border: 'none', borderBottom: '1px solid var(--glass-border)', padding: '2px', fontSize: '0.9rem', width: '100%', fontWeight: '600' }}
+                    value={plan.name}
+                    onChange={(e) => handlePlanChange(plan.id, 'name', e.target.value)}
+                  />
+                  <button onClick={() => removePlan(plan.id)} style={{ background: 'transparent', border: 'none', color: 'var(--error-color)', cursor: 'pointer' }}>
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <label style={{ fontSize: '0.7rem' }}>Price (₹)</label>
+                    <input type="number" value={plan.price || ''} onChange={(e) => handlePlanChange(plan.id, 'price', parseFloat(e.target.value) || 0)} />
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                    <div>
-                      <label style={{ fontSize: '0.7rem' }}>Price (₹)</label>
-                      <input type="number" value={plan.price} onChange={(e) => handlePlanChange(plan.id, 'price', parseFloat(e.target.value) || 0)} />
-                    </div>
-                    <div>
-                      <label style={{ fontSize: '0.7rem' }}>Units</label>
-                      <input type="number" value={plan.usage} onChange={(e) => handlePlanChange(plan.id, 'usage', parseFloat(e.target.value) || 0)} />
-                    </div>
-                    <div>
-                      <label style={{ fontSize: '0.7rem' }}>Conv %</label>
-                      <input type="number" value={plan.conversionRate || ''} onChange={(e) => handlePlanChange(plan.id, 'conversionRate', parseFloat(e.target.value) || 0)} step="0.1" />
-                    </div>
-                    <div>
-                      <label style={{ fontSize: '0.7rem' }}>Count</label>
-                      <input type="number" value={plan.paidUsers || ''} onChange={(e) => handlePlanChange(plan.id, 'paidUsers', parseInt(e.target.value) || 0)} />
-                    </div>
+                  <div>
+                    <label style={{ fontSize: '0.7rem' }}>Units</label>
+                    <input type="number" value={plan.usage || ''} onChange={(e) => handlePlanChange(plan.id, 'usage', parseFloat(e.target.value) || 0)} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.7rem' }}>Conv %</label>
+                    <input type="number" value={plan.conversionRate || ''} onChange={(e) => handlePlanChange(plan.id, 'conversionRate', parseFloat(e.target.value) || 0)} step="0.1" />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.7rem' }}>Count</label>
+                    <input type="number" value={plan.paidUsers || ''} onChange={(e) => handlePlanChange(plan.id, 'paidUsers', parseInt(e.target.value) || 0)} />
                   </div>
                 </div>
-              ))}
-            </div>
-
-            <div className="input-group">
-              <label>Free Usage (units)</label>
-              <input type="number" value={freeUsage || ''} onChange={(e) => setFreeUsage(parseFloat(e.target.value) || 0)} />
-            </div>
-
-            <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
-              <label style={{ fontWeight: '700', color: 'white', marginBottom: '15px', display: 'block' }}>Fixed Expenses (Monthly)</label>
-              <div className="input-group">
-                <label><Zap size={14} /> Marketing / Ads (₹)</label>
-                <input type="number" value={expenses.marketing || ''} onChange={(e) => handleExpenseChange('marketing', parseFloat(e.target.value) || 0)} />
               </div>
-              <div className="input-group">
-                <label><Settings size={14} /> Servers & Tools (₹)</label>
-                <input type="number" value={expenses.other || ''} onChange={(e) => handleExpenseChange('other', parseFloat(e.target.value) || 0)} />
+            ))}
+          </div>
+        )}
+
+        <div className="input-group">
+          <label>Free Usage (units)</label>
+          <input type="number" value={freeUsage || ''} onChange={(e) => setFreeUsage(parseFloat(e.target.value) || 0)} />
+        </div>
+
+        <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
+          <label style={{ fontWeight: '700', color: 'white', marginBottom: '15px', display: 'block' }}>Fixed Expenses (Monthly)</label>
+          <div className="input-group">
+            <label><Zap size={14} /> Marketing / Ads (₹)</label>
+            <input type="number" value={expenses.marketing || ''} onChange={(e) => handleExpenseChange('marketing', parseFloat(e.target.value) || 0)} />
+          </div>
+          <div className="input-group">
+            <label><Settings size={14} /> Servers & Tools (₹)</label>
+            <input type="number" value={expenses.other || ''} onChange={(e) => handleExpenseChange('other', parseFloat(e.target.value) || 0)} />
+          </div>
+        </div>
+
+        {mode === 'paid' && (
+          <div className="input-group">
+            <label>Platform Commission (%)</label>
+            <select 
+              value={isCustomCommission ? 'custom' : commissionRate} 
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === 'custom') {
+                  setIsCustomCommission(true);
+                  setIsEditingCustom(true);
+                } else {
+                  setIsCustomCommission(false);
+                  setIsEditingCustom(false);
+                  const rate = parseFloat(val);
+                  setCommissionRate(rate);
+                  // Set readable name
+                  if (rate === 15) setCommissionName('PlayStore');
+                  if (rate === 30) setCommissionName('AppStore');
+                  if (rate === 2) setCommissionName('Razorpay');
+                  if (rate === 0) setCommissionName('None');
+                }
+              }}
+            >
+              <option value="15">PlayStore (15%)</option>
+              <option value="30">AppStore (30%)</option>
+              <option value="2">Razorpay (2%)</option>
+              <option value="0">None (0%)</option>
+              <option value="custom">Custom...</option>
+            </select>
+          </div>
+        )}
+
+        {isCustomCommission && mode === 'paid' && (
+          <div style={{ marginTop: '10px', padding: '15px', background: 'rgba(99, 102, 241, 0.05)', borderRadius: '12px', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
+            {isEditingCustom ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div className="input-group" style={{ marginBottom: '8px' }}>
+                  <label style={{ fontSize: '0.75rem', fontWeight: '600' }}>Platform Name</label>
+                  <input 
+                    type="text" 
+                    value={commissionName} 
+                    placeholder="e.g. Stripe, Paddle"
+                    onChange={(e) => setCommissionName(e.target.value)} 
+                    style={{ background: 'rgba(0,0,0,0.2)' }}
+                  />
+                </div>
+                <div className="input-group" style={{ marginBottom: '12px' }}>
+                  <label style={{ fontSize: '0.75rem', fontWeight: '600' }}>Commission Rate (%)</label>
+                  <input 
+                    type="number" 
+                    value={commissionRate || ''} 
+                    onChange={(e) => setCommissionRate(parseFloat(e.target.value) || 0)} 
+                    style={{ background: 'rgba(0,0,0,0.2)' }}
+                  />
+                </div>
+                <button 
+                  onClick={() => setIsEditingCustom(false)}
+                  className="mode-btn active" 
+                  style={{ width: '100%', fontSize: '0.75rem', padding: '8px' }}
+                >
+                  Apply Custom Platform
+                </button>
               </div>
-            </div>
-
-            <div className="input-group">
-              <label>Platform Commission (%)</label>
-              <select 
-                value={isCustomCommission ? 'custom' : commissionRate} 
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === 'custom') {
-                    setIsCustomCommission(true);
-                    setIsEditingCustom(true);
-                  } else {
-                    setIsCustomCommission(false);
-                    setIsEditingCustom(false);
-                    const rate = parseFloat(val);
-                    setCommissionRate(rate);
-                    // Set readable name
-                    if (rate === 15) setCommissionName('PlayStore');
-                    if (rate === 30) setCommissionName('AppStore');
-                    if (rate === 2) setCommissionName('Razorpay');
-                    if (rate === 0) setCommissionName('None');
-                  }
-                }}
-              >
-                <option value="15">PlayStore (15%)</option>
-                <option value="30">AppStore (30%)</option>
-                <option value="2">Razorpay (2%)</option>
-                <option value="0">None (0%)</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
-
-            {isCustomCommission && (
-              <div style={{ marginTop: '10px', padding: '15px', background: 'rgba(99, 102, 241, 0.05)', borderRadius: '12px', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
-                {isEditingCustom ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <div className="input-group" style={{ marginBottom: '8px' }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: '600' }}>Platform Name</label>
-                      <input 
-                        type="text" 
-                        value={commissionName} 
-                        placeholder="e.g. Stripe, Paddle"
-                        onChange={(e) => setCommissionName(e.target.value)} 
-                        style={{ background: 'rgba(0,0,0,0.2)' }}
-                      />
-                    </div>
-                    <div className="input-group" style={{ marginBottom: '12px' }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: '600' }}>Commission Rate (%)</label>
-                      <input 
-                        type="number" 
-                        value={commissionRate || ''} 
-                        onChange={(e) => setCommissionRate(parseFloat(e.target.value) || 0)} 
-                        style={{ background: 'rgba(0,0,0,0.2)' }}
-                      />
-                    </div>
-                    <button 
-                      onClick={() => setIsEditingCustom(false)}
-                      className="mode-btn active" 
-                      style={{ width: '100%', fontSize: '0.75rem', padding: '8px' }}
-                    >
-                      Apply Custom Platform
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div>
-                      <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Current Platform</div>
-                      <div style={{ fontSize: '0.9rem', fontWeight: '700', color: 'white' }}>{commissionName} ({commissionRate}%)</div>
-                    </div>
-                    <button 
-                      onClick={() => setIsEditingCustom(true)}
-                      style={{ background: 'transparent', border: 'none', color: 'var(--accent-color)', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer', textDecoration: 'underline' }}
-                    >
-                      Edit
-                    </button>
-                  </div>
-                )}
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div>
+                  <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Current Platform</div>
+                  <div style={{ fontSize: '0.9rem', fontWeight: '700', color: 'white' }}>{commissionName} ({commissionRate}%)</div>
+                </div>
+                <button 
+                  onClick={() => setIsEditingCustom(true)}
+                  style={{ background: 'transparent', border: 'none', color: 'var(--accent-color)', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer', textDecoration: 'underline' }}
+                >
+                  Edit
+                </button>
               </div>
             )}
-
-            {/* Advanced Toggle */}
-            <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', padding: '20px 0' }}>
-              <div 
-                onClick={() => setIsAdvancedMode(!isAdvancedMode)}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', opacity: isAdvancedMode ? 1 : 0.6 }}
-              >
-                <label style={{ margin: 0, fontWeight: '700', color: 'white', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                  <Settings size={14} className={isAdvancedMode ? 'text-success' : ''} />
-                  Advanced Analysis
-                </label>
-                <div style={{ width: '32px', height: '18px', background: isAdvancedMode ? 'var(--success-color)' : 'rgba(255,255,255,0.1)', borderRadius: '10px', position: 'relative', transition: 'var(--transition)' }}>
-                  <div style={{ width: '14px', height: '14px', background: 'white', borderRadius: '50%', position: 'absolute', top: '2px', left: isAdvancedMode ? '16px' : '2px', transition: 'var(--transition)' }}></div>
-                </div>
-              </div>
-
-              {isAdvancedMode && (
-                <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                  <div className="input-group">
-                    <label>Monthly Churn Rate (%)</label>
-                    <input 
-                      type="number" 
-                      value={churnRate || ''} 
-                      onChange={(e) => setChurnRate(parseFloat(e.target.value) || 0)} 
-                      step="0.1" 
-                    />
-                  </div>
-                  <div className="input-group">
-                    <label>Marketing CAC (₹ / user)</label>
-                    <input 
-                      type="number" 
-                      value={cac || ''} 
-                      onChange={(e) => setCac(parseFloat(e.target.value) || 0)} 
-                    />
-                  </div>
-                  <p style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
-                    These feed into the LTV and unit economics analysis on the dashboard.
-                  </p>
-                </div>
-              )}
-            </div>
-          </>
+          </div>
         )}
+
+        {/* Advanced Toggle */}
+        <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', padding: '20px 0' }}>
+          <div 
+            onClick={() => setIsAdvancedMode(!isAdvancedMode)}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', opacity: isAdvancedMode ? 1 : 0.6 }}
+          >
+            <label style={{ margin: 0, fontWeight: '700', color: 'white', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <Settings size={14} className={isAdvancedMode ? 'text-success' : ''} />
+              Advanced Analysis
+            </label>
+            <div style={{ width: '32px', height: '18px', background: isAdvancedMode ? 'var(--success-color)' : 'rgba(255,255,255,0.1)', borderRadius: '10px', position: 'relative', transition: 'var(--transition)' }}>
+              <div style={{ width: '14px', height: '14px', background: 'white', borderRadius: '50%', position: 'absolute', top: '2px', left: isAdvancedMode ? '16px' : '2px', transition: 'var(--transition)' }}></div>
+            </div>
+          </div>
+
+          {isAdvancedMode && (
+            <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
+              <div className="input-group">
+                <label>Monthly Churn Rate (%)</label>
+                <input 
+                  type="number" 
+                  value={churnRate || ''} 
+                  onChange={(e) => setChurnRate(parseFloat(e.target.value) || 0)} 
+                  step="0.1" 
+                />
+              </div>
+              <div className="input-group">
+                <label>Marketing CAC (₹ / user)</label>
+                <input 
+                  type="number" 
+                  value={cac || ''} 
+                  onChange={(e) => setCac(parseFloat(e.target.value) || 0)} 
+                />
+              </div>
+              <p style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                These feed into the LTV and unit economics analysis on the dashboard.
+              </p>
+            </div>
+          )}
+        </div>
       </aside>
 
       {/* Main Content */}
