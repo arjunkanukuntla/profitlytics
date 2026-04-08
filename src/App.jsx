@@ -157,43 +157,66 @@ const App = () => {
     if (mode === 'total' || financials.revenue === 0) return [];
     
     const tips = [];
-    
-    // Commission Insight
-    if (commissionRate >= 15) {
-      tips.push({
-        type: 'warning',
-        text: `Platform commissions (${commissionRate}%) are consuming ₹${financials.commission.toLocaleString()} of your revenue.`,
-        advice: "Consider switching to lower commission payment gateways (like Razorpay 2%) to boost margins."
-      });
-    }
+    const { revenue, profit, freeUsers, commission, margin } = financials;
+    const fixedCosts = expenses.marketing + expenses.other;
+    const freeTierCost = freeUsers * freeUsage * unitCost;
 
-    // Free Burn Insight
-    const freeCostRatio = (financials.freeUsers * freeUsage * unitCost) / (financials.revenue || 1);
-    if (freeCostRatio > 0.3) {
-      tips.push({
-        type: 'info',
-        text: "Your free tier usage costs are high relative to your current revenue.",
-        advice: "Try reducing the free usage quota or nudging more users to convert to paid plans."
-      });
-    }
+    // 1. Profitability Analysis
+    if (profit < 0) {
+      // Find the biggest culprit
+      const costs = [
+        { name: 'Free Tier', value: freeTierCost, advice: "Limit free usage units or reduce the unit cost (server optimization)." },
+        { name: 'Fixed Expenses', value: fixedCosts, advice: "Trim marketing spend or use more cost-effective tools/servers." },
+        { name: 'Platform Fees', value: commission, advice: "Move away from 15-30% stores toward direct payment (Razorpay/Stripe 2%)." }
+      ].sort((a, b) => b.value - a.value);
 
-    // Profitability Insight
-    if (financials.profit < 0) {
+      const mainCulprit = costs[0];
       tips.push({
         type: 'error',
-        text: "Your current strategy result in a net loss.",
-        advice: "You can reach profitability either by increasing subscription prices or significantly improving your conversion rate."
+        priority: 'High',
+        text: `RECOMMENDATION: Reduce ${mainCulprit.name}`,
+        advice: `Your ${mainCulprit.name} (₹${mainCulprit.value.toLocaleString()}) is currently a major profit drain. ${mainCulprit.advice}`
       });
-    } else if (financials.margin < 15) {
+    }
+
+    // 2. Pricing & Margin Analysis
+    const avgPrice = plans.reduce((acc, p) => acc + p.price, 0) / (plans.length || 1);
+    const avgUsageCost = (plans.reduce((acc, p) => acc + p.usage, 0) / (plans.length || 1)) * unitCost;
+    const unitMarginValue = avgPrice * (1 - commissionRate / 100) - avgUsageCost;
+
+    if (unitMarginValue < avgPrice * 0.25) {
+      tips.push({
+        type: 'warning',
+        priority: 'Medium',
+        text: "RECOMMENDATION: Increase Subscription Prices",
+        advice: "Your current profit per paid user is too thin relative to their usage costs. Consider raising prices by 20-30%."
+      });
+    }
+
+    // 3. Conversion Insight
+    const totalPaidUsers = plans.reduce((acc, p) => acc + p.paidUsers, 0);
+    const overallConv = (totalPaidUsers / totalUsers) * 100;
+    if (overallConv < 1 && profit < 0) {
+      tips.push({
+        type: 'info',
+        priority: 'Medium',
+        text: "RECOMMENDATION: Improve Conversion Rate",
+        advice: "Your conversion is below 1%. Focusing on landing page optimization could turn this loss into a profit without changing prices."
+      });
+    }
+
+    // 4. Healthy Business Check
+    if (profit > 0 && margin > 20) {
       tips.push({
         type: 'success',
-        text: "You are profitable, but your margins are thin.",
-        advice: "Focus on reducing operational unit costs to make the business more resilient."
+        priority: 'Low',
+        text: "Strategy Validated",
+        advice: "Your unit economics are strong. Now is the time to scale your marketing spend (Fixed Expenses) to grow faster."
       });
     }
 
     return tips;
-  }, [financials, commissionRate, freeUsage, unitCost, mode]);
+  }, [financials, commissionRate, freeUsage, unitCost, mode, plans, expenses, totalUsers]);
 
   const breakEven = useMemo(() => {
     if (mode === 'total' || totalUsers === 0) return null;
@@ -457,6 +480,29 @@ const App = () => {
             Breakdown: Revenue (₹{financials.revenue.toLocaleString()}) - Op Costs (₹{financials.opCost.toLocaleString()}) - Fixed Expenses (₹{financials.expenses.toLocaleString()})
           </div>
         </div>
+
+        {/* Strategic Recommendations */}
+        {insights.length > 0 && (
+          <div className="card" style={{ borderLeft: '4px solid #f59e0b' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
+              <Lightbulb size={24} className="text-warning" />
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '800' }}>Strategic Recommendations</h3>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+              {insights.map((insight, idx) => (
+                <div key={idx} style={{ padding: '15px', borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--glass-border)', position: 'relative' }}>
+                  <div style={{ position: 'absolute', top: '10px', right: '10px', fontSize: '0.65rem', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', background: insight.priority === 'High' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(255, 255, 255, 0.05)', color: insight.priority === 'High' ? '#ef4444' : '#94a3b8', border: '1px solid currentColor' }}>
+                    {insight.priority} Priority
+                  </div>
+                  <div style={{ fontWeight: '800', color: 'white', fontSize: '1rem', width: '90%', marginBottom: '6px' }}>{insight.text}</div>
+                  <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
+                    {insight.advice}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );
