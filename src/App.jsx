@@ -38,6 +38,8 @@ const App = () => {
   const [unitCost, setUnitCost] = useState(2.5);
   const [totalUsers, setTotalUsers] = useState(1000);
   const [commissionRate, setCommissionRate] = useState(15);
+  const [commissionName, setCommissionName] = useState('PlayStore');
+  const [isCustomCommission, setIsCustomCommission] = useState(false);
   const [freeUsage, setFreeUsage] = useState(1);
   
   const [plans, setPlans] = useState([
@@ -62,6 +64,8 @@ const App = () => {
       if (data.unitCost) setUnitCost(data.unitCost);
       if (data.totalUsers) setTotalUsers(data.totalUsers);
       if (data.commissionRate) setCommissionRate(data.commissionRate);
+      if (data.commissionName) setCommissionName(data.commissionName);
+      if (data.isCustomCommission !== undefined) setIsCustomCommission(data.isCustomCommission);
       if (data.freeUsage) setFreeUsage(data.freeUsage);
       if (data.plans) setPlans(data.plans);
       if (data.expenses) setExpenses(data.expenses);
@@ -73,11 +77,11 @@ const App = () => {
 
   useEffect(() => {
     const data = {
-      unitCost, totalUsers, commissionRate, freeUsage, plans, expenses, 
-      churnRate, cac, isBaselineCostsForAll
+      unitCost, totalUsers, commissionRate, commissionName, isCustomCommission, 
+      freeUsage, plans, expenses, churnRate, cac, isBaselineCostsForAll
     };
     localStorage.setItem('profitlytics_data', JSON.stringify(data));
-  }, [unitCost, totalUsers, commissionRate, freeUsage, plans, expenses, churnRate, cac, isBaselineCostsForAll]);
+  }, [unitCost, totalUsers, commissionRate, commissionName, isCustomCommission, freeUsage, plans, expenses, churnRate, cac, isBaselineCostsForAll]);
 
   const updateAllPlansForTotalUsers = (newTotal) => {
     setPlans(prev => prev.map(plan => ({
@@ -201,15 +205,15 @@ const App = () => {
       const costs = [
         { name: 'Free Tier', value: freeTierCost, advice: "Limit free usage units or reduce the unit cost (server optimization)." },
         { name: 'Fixed Expenses', value: fixedCosts, advice: "Trim marketing spend or use more cost-effective tools/servers." },
-        { name: 'Platform Fees', value: commission, advice: "Move away from 15-30% stores toward direct payment (Razorpay/Stripe 2%)." }
+        { name: 'Platform Fees', value: commission, advice: `Move away from ${commissionName} (${commissionRate}%) toward lower rate gateways.` }
       ].sort((a, b) => b.value - a.value);
 
       const mainCulprit = costs[0];
       tips.push({
         type: 'error',
         priority: 'High',
-        text: `RECOMMENDATION: Reduce ${mainCulprit.name}`,
-        advice: `Your ${mainCulprit.name} (₹${mainCulprit.value.toLocaleString()}) is currently a major profit drain. ${mainCulprit.advice}`
+        text: `RECOMMENDATION: Reduce ${mainCulprit.name === 'Platform Fees' ? `${commissionName} Costs` : mainCulprit.name}`,
+        advice: `Your ${mainCulprit.name} (₹${mainCulprit.value.toLocaleString()}) are currently a major profit drain. ${mainCulprit.advice}`
       });
     }
 
@@ -424,13 +428,53 @@ const App = () => {
 
             <div className="input-group">
               <label>Platform Commission (%)</label>
-              <select value={commissionRate} onChange={(e) => setCommissionRate(parseFloat(e.target.value) || 0)}>
+              <select 
+                value={isCustomCommission ? 'custom' : commissionRate} 
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'custom') {
+                    setIsCustomCommission(true);
+                  } else {
+                    setIsCustomCommission(false);
+                    const rate = parseFloat(val);
+                    setCommissionRate(rate);
+                    // Set readable name
+                    if (rate === 15) setCommissionName('PlayStore');
+                    if (rate === 30) setCommissionName('AppStore');
+                    if (rate === 2) setCommissionName('Razorpay');
+                    if (rate === 0) setCommissionName('None');
+                  }
+                }}
+              >
                 <option value="15">PlayStore (15%)</option>
                 <option value="30">AppStore (30%)</option>
                 <option value="2">Razorpay (2%)</option>
                 <option value="0">None (0%)</option>
+                <option value="custom">Custom...</option>
               </select>
             </div>
+
+            {isCustomCommission && (
+              <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '10px', padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px dashed var(--glass-border)' }}>
+                <div className="input-group" style={{ marginBottom: '8px' }}>
+                  <label style={{ fontSize: '0.7rem' }}>Custom Platform Name</label>
+                  <input 
+                    type="text" 
+                    value={commissionName} 
+                    placeholder="e.g. Stripe"
+                    onChange={(e) => setCommissionName(e.target.value)} 
+                  />
+                </div>
+                <div className="input-group" style={{ marginBottom: 0 }}>
+                  <label style={{ fontSize: '0.7rem' }}>Custom Rate (%)</label>
+                  <input 
+                    type="number" 
+                    value={commissionRate} 
+                    onChange={(e) => setCommissionRate(parseFloat(e.target.value) || 0)} 
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Advanced Toggle */}
             <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', padding: '20px 0' }}>
