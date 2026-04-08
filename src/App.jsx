@@ -137,9 +137,11 @@ const App = () => {
     const totalCost = operationalCost + totalExpenses;
     const profit = totalRevenue - totalCost;
     const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;
+    const netRevenue = totalRevenue - commission;
 
     return { 
       revenue: totalRevenue, 
+      netRevenue,
       opCost: operationalCost, 
       expenses: totalExpenses,
       totalCost, 
@@ -376,10 +378,14 @@ const App = () => {
       {/* Main Content */}
       <main className="main-stats">
         {/* Top Cards */}
-        <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+        <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
           <div className="card stat-card">
             <span className="stat-label">GROSS REVENUE</span>
             <span className="stat-value">₹{financials.revenue.toLocaleString()}</span>
+          </div>
+          <div className="card stat-card">
+            <span className="stat-label">NET REVENUE</span>
+            <span className="stat-value text-secondary">₹{financials.netRevenue.toLocaleString()}</span>
           </div>
           <div className="card stat-card">
             <span className="stat-label">TOTAL BURN (OP + FIX)</span>
