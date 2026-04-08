@@ -192,7 +192,7 @@ const App = () => {
   }, [mode, unitCost, totalUsers, commissionRate, freeUsage, plans, expenses, isBaselineCostsForAll]);
 
   const insights = useMemo(() => {
-    if (mode === 'total' || financials.revenue === 0) return [];
+    if (mode === 'total' || financials.revenue === 0) return { tips: [], ltv: 0, ltvCacRatio: 0, paybackPeriod: 0 };
     
     const tips = [];
     const { revenue, profit, freeUsers, commission, margin } = financials;
