@@ -393,13 +393,21 @@ const App = () => {
           </div>
           <div className="card stat-card">
             <span className="stat-label">NET PROFIT</span>
-            <span className={`stat-value ${financials.profit >= 0 ? 'text-success' : 'text-error'}`}>
+            <span className={`stat-value ${
+              financials.profit > 0 ? 'text-success' : 
+              financials.profit < 0 ? 'text-error' : 
+              'text-warning'
+            }`}>
               ₹{financials.profit.toLocaleString()}
             </span>
           </div>
           <div className="card stat-card">
             <span className="stat-label">NET MARGIN (%)</span>
-            <span className={`stat-value ${financials.margin >= 0 ? 'text-success' : 'text-error'}`}>
+            <span className={`stat-value ${
+              financials.margin > 15 ? 'text-success' : 
+              financials.margin >= 0 ? 'text-warning' : 
+              'text-error'
+            }`}>
               {financials.margin.toFixed(2)}%
             </span>
           </div>

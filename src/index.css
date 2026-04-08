@@ -156,6 +156,10 @@ input[type="number"]:focus {
 .profit-positive { color: var(--success-color); }
 .profit-negative { color: var(--error-color); }
 
+.text-success { color: var(--success-color); }
+.text-warning { color: var(--warning-color); }
+.text-error { color: var(--error-color); }
+
 .chart-container {
   height: 350px;
   width: 100%;
