@@ -10,7 +10,8 @@ import {
   Trash2,
   Settings,
   DollarSign,
-  Zap
+  Zap,
+  Lightbulb
 } from 'lucide-react';
 import {
   Chart as ChartJS,
