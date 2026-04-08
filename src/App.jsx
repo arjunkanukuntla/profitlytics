@@ -111,10 +111,15 @@ const App = () => {
       const totalExpenses = expenses.marketing + expenses.other;
       return { 
         revenue: 0, 
+        netRevenue: 0,
         opCost: totalCost, 
         expenses: totalExpenses,
         totalCost: totalCost + totalExpenses, 
-        profit: -(totalCost + totalExpenses) 
+        profit: -(totalCost + totalExpenses),
+        margin: 0,
+        commission: 0,
+        freeUsers: totalUsers,
+        totalPaidUsers: 0
       };
     }
 
