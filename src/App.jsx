@@ -40,6 +40,7 @@ const App = () => {
   const [commissionRate, setCommissionRate] = useState(15);
   const [commissionName, setCommissionName] = useState('PlayStore');
   const [isCustomCommission, setIsCustomCommission] = useState(false);
+  const [isEditingCustom, setIsEditingCustom] = useState(false);
   const [freeUsage, setFreeUsage] = useState(1);
   
   const [plans, setPlans] = useState([
@@ -434,8 +435,10 @@ const App = () => {
                   const val = e.target.value;
                   if (val === 'custom') {
                     setIsCustomCommission(true);
+                    setIsEditingCustom(true);
                   } else {
                     setIsCustomCommission(false);
+                    setIsEditingCustom(false);
                     const rate = parseFloat(val);
                     setCommissionRate(rate);
                     // Set readable name
@@ -455,37 +458,50 @@ const App = () => {
             </div>
 
             {isCustomCommission && (
-              <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '10px', padding: '15px', background: 'rgba(99, 102, 241, 0.05)', borderRadius: '12px', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
-                <div className="input-group" style={{ marginBottom: '8px' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: '600' }}>Platform Name</label>
-                  <input 
-                    type="text" 
-                    value={commissionName} 
-                    placeholder="e.g. Stripe, Paddle"
-                    onChange={(e) => setCommissionName(e.target.value)} 
-                    style={{ background: 'rgba(0,0,0,0.2)' }}
-                  />
-                </div>
-                <div className="input-group" style={{ marginBottom: '12px' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: '600' }}>Commission Rate (%)</label>
-                  <input 
-                    type="number" 
-                    value={commissionRate || ''} 
-                    onChange={(e) => setCommissionRate(parseFloat(e.target.value) || 0)} 
-                    style={{ background: 'rgba(0,0,0,0.2)' }}
-                  />
-                </div>
-                <button 
-                  onClick={() => {
-                    // Visual feedback: briefly show "Saved" or just shift focus
-                    const btn = document.activeElement;
-                    if (btn) btn.blur();
-                  }}
-                  className="mode-btn active" 
-                  style={{ width: '100%', fontSize: '0.75rem', padding: '8px' }}
-                >
-                  Apply Custom Platform
-                </button>
+              <div style={{ marginTop: '10px', padding: '15px', background: 'rgba(99, 102, 241, 0.05)', borderRadius: '12px', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
+                {isEditingCustom ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div className="input-group" style={{ marginBottom: '8px' }}>
+                      <label style={{ fontSize: '0.75rem', fontWeight: '600' }}>Platform Name</label>
+                      <input 
+                        type="text" 
+                        value={commissionName} 
+                        placeholder="e.g. Stripe, Paddle"
+                        onChange={(e) => setCommissionName(e.target.value)} 
+                        style={{ background: 'rgba(0,0,0,0.2)' }}
+                      />
+                    </div>
+                    <div className="input-group" style={{ marginBottom: '12px' }}>
+                      <label style={{ fontSize: '0.75rem', fontWeight: '600' }}>Commission Rate (%)</label>
+                      <input 
+                        type="number" 
+                        value={commissionRate || ''} 
+                        onChange={(e) => setCommissionRate(parseFloat(e.target.value) || 0)} 
+                        style={{ background: 'rgba(0,0,0,0.2)' }}
+                      />
+                    </div>
+                    <button 
+                      onClick={() => setIsEditingCustom(false)}
+                      className="mode-btn active" 
+                      style={{ width: '100%', fontSize: '0.75rem', padding: '8px' }}
+                    >
+                      Apply Custom Platform
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div>
+                      <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Current Platform</div>
+                      <div style={{ fontSize: '0.9rem', fontWeight: '700', color: 'white' }}>{commissionName} ({commissionRate}%)</div>
+                    </div>
+                    <button 
+                      onClick={() => setIsEditingCustom(true)}
+                      style={{ background: 'transparent', border: 'none', color: 'var(--accent-color)', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer', textDecoration: 'underline' }}
+                    >
+                      Edit
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
