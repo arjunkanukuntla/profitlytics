@@ -50,6 +50,34 @@ const App = () => {
   });
 
   const [isBaselineCostsForAll, setIsBaselineCostsForAll] = useState(true);
+  const [isAdvancedMode, setIsAdvancedMode] = useState(false);
+  const [churnRate, setChurnRate] = useState(5); // 5% monthly churn
+  const [cac, setCac] = useState(100); // ₹100 to acquire one user
+
+  // Persistence Logic
+  useEffect(() => {
+    const saved = localStorage.getItem('profitlytics_data');
+    if (saved) {
+      const data = JSON.parse(saved);
+      if (data.unitCost) setUnitCost(data.unitCost);
+      if (data.totalUsers) setTotalUsers(data.totalUsers);
+      if (data.commissionRate) setCommissionRate(data.commissionRate);
+      if (data.freeUsage) setFreeUsage(data.freeUsage);
+      if (data.plans) setPlans(data.plans);
+      if (data.expenses) setExpenses(data.expenses);
+      if (data.churnRate) setChurnRate(data.churnRate);
+      if (data.cac) setCac(data.cac);
+      if (data.isBaselineCostsForAll !== undefined) setIsBaselineCostsForAll(data.isBaselineCostsForAll);
+    }
+  }, []);
+
+  useEffect(() => {
+    const data = {
+      unitCost, totalUsers, commissionRate, freeUsage, plans, expenses, 
+      churnRate, cac, isBaselineCostsForAll
+    };
+    localStorage.setItem('profitlytics_data', JSON.stringify(data));
+  }, [unitCost, totalUsers, commissionRate, freeUsage, plans, expenses, churnRate, cac, isBaselineCostsForAll]);
 
   const updateAllPlansForTotalUsers = (newTotal) => {
     setPlans(prev => prev.map(plan => ({
@@ -190,6 +218,11 @@ const App = () => {
     const avgUsageCost = (plans.reduce((acc, p) => acc + p.usage, 0) / (plans.length || 1)) * unitCost;
     const unitMarginValue = avgPrice * (1 - commissionRate / 100) - avgUsageCost;
 
+    // SaaS Unit Economics (Advanced)
+    const ltv = churnRate > 0 ? (unitMarginValue / (churnRate / 100)) : 0;
+    const ltvCacRatio = cac > 0 ? ltv / cac : 0;
+    const paybackPeriod = unitMarginValue > 0 ? cac / unitMarginValue : Infinity;
+
     if (unitMarginValue < avgPrice * 0.25) {
       tips.push({
         type: 'warning',
@@ -199,30 +232,28 @@ const App = () => {
       });
     }
 
-    // 3. Conversion Insight
-    const totalPaidUsers = plans.reduce((acc, p) => acc + p.paidUsers, 0);
-    const overallConv = (totalPaidUsers / totalUsers) * 100;
-    if (overallConv < 1 && profit < 0) {
-      tips.push({
-        type: 'info',
-        priority: 'Medium',
-        text: "RECOMMENDATION: Improve Conversion Rate",
-        advice: "Your conversion is below 1%. Focusing on landing page optimization could turn this loss into a profit without changing prices."
-      });
-    }
+    return { tips, ltv, ltvCacRatio, paybackPeriod };
+  }, [financials, commissionRate, freeUsage, unitCost, mode, plans, expenses, totalUsers, churnRate, cac]);
 
-    // 4. Healthy Business Check
-    if (profit > 0 && margin > 20) {
-      tips.push({
-        type: 'success',
-        priority: 'Low',
-        text: "Strategy Validated",
-        advice: "Your unit economics are strong. Now is the time to scale your marketing spend (Fixed Expenses) to grow faster."
-      });
-    }
-
-    return tips;
-  }, [financials, commissionRate, freeUsage, unitCost, mode, plans, expenses, totalUsers]);
+  const sensitivityData = useMemo(() => {
+    if (!isAdvancedMode) return null;
+    
+    const variations = [-20, -10, 0, 10, 20];
+    const results = variations.map(v => {
+      const vUnitCost = unitCost * (1 + v/100);
+      const vConv = (plans[0]?.conversionRate || 0) * (1 + v/100);
+      
+      // Rough approximation for first plan impact
+      const vPaidUsers = totalUsers * (vConv/100);
+      const vRev = vPaidUsers * (plans[0]?.price || 0);
+      const vCost = (vPaidUsers * (plans[0]?.usage || 0) * vUnitCost) + (totalUsers * freeUsage * vUnitCost);
+      const vProfit = vRev - vCost - (financials.expenses + (vRev * commissionRate / 100));
+      
+      return { variation: v, profit: vProfit };
+    });
+    
+    return results;
+  }, [isAdvancedMode, unitCost, plans, totalUsers, freeUsage, financials.expenses, commissionRate]);
 
   const breakEven = useMemo(() => {
     if (mode === 'total' || totalUsers === 0) return null;
@@ -400,6 +431,38 @@ const App = () => {
                 <option value="0">None (0%)</option>
               </select>
             </div>
+
+            {/* Advanced Toggle */}
+            <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', padding: '20px 0' }}>
+              <div 
+                onClick={() => setIsAdvancedMode(!isAdvancedMode)}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', opacity: isAdvancedMode ? 1 : 0.6 }}
+              >
+                <label style={{ margin: 0, fontWeight: '700', color: 'white', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                  <Settings size={14} className={isAdvancedMode ? 'text-success' : ''} />
+                  Advanced Analysis
+                </label>
+                <div style={{ width: '32px', height: '18px', background: isAdvancedMode ? 'var(--success-color)' : 'rgba(255,255,255,0.1)', borderRadius: '10px', position: 'relative', transition: 'var(--transition)' }}>
+                  <div style={{ width: '14px', height: '14px', background: 'white', borderRadius: '50%', position: 'absolute', top: '2px', left: isAdvancedMode ? '16px' : '2px', transition: 'var(--transition)' }}></div>
+                </div>
+              </div>
+
+              {isAdvancedMode && (
+                <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                  <div className="input-group">
+                    <label>Monthly Churn Rate (%)</label>
+                    <input type="number" value={churnRate} onChange={(e) => setChurnRate(parseFloat(e.target.value) || 0)} step="0.1" />
+                  </div>
+                  <div className="input-group">
+                    <label>Marketing CAC (₹ / user)</label>
+                    <input type="number" value={cac} onChange={(e) => setCac(parseFloat(e.target.value) || 0)} />
+                  </div>
+                  <p style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                    These feed into the LTV and unit economics analysis on the dashboard.
+                  </p>
+                </div>
+              )}
+            </div>
           </>
         )}
       </aside>
@@ -487,15 +550,71 @@ const App = () => {
           </div>
         </div>
 
+        {/* Advanced Section: Unit Economics & Sensitivity */}
+        {isAdvancedMode && (
+          <>
+            <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+              <div className="card stat-card" style={{ padding: '1rem', borderTop: '2px solid var(--accent-color)' }}>
+                <span className="stat-label">LIFETIME VALUE (LTV)</span>
+                <span className="stat-value text-success">₹{insights.ltv.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+              </div>
+              <div className="card stat-card" style={{ padding: '1rem', borderTop: '2px solid var(--accent-color)' }}>
+                <span className="stat-label">LTV / CAC RATIO</span>
+                <span className={`stat-value ${insights.ltvCacRatio > 3 ? 'text-success' : 'text-warning'}`}>
+                  {insights.ltvCacRatio.toFixed(2)}x
+                </span>
+              </div>
+              <div className="card stat-card" style={{ padding: '1rem', borderTop: '2px solid var(--accent-color)' }}>
+                <span className="stat-label">PAYBACK PERIOD</span>
+                <span className="stat-value text-secondary">
+                  {insights.paybackPeriod === Infinity ? '∞' : `${insights.paybackPeriod.toFixed(1)} mo`}
+                </span>
+              </div>
+            </div>
+
+            <div className="card">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
+                <TrendingUp size={16} color="var(--accent-color)" />
+                <h3 style={{ margin: 0, fontSize: '0.9rem', color: 'white' }}>Sensitivity Analysis (What-If)</h3>
+              </div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--glass-border)' }}>
+                    <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Variation (%)</th>
+                    <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Estimated Profit / Loss (₹)</th>
+                    <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sensitivityData && sensitivityData.map((row, idx) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.02)' }}>
+                      <td style={{ padding: '8px', color: 'white', fontWeight: '600' }}>{row.variation > 0 ? `+${row.variation}` : row.variation}%</td>
+                      <td style={{ padding: '8px' }}>₹{Math.round(row.profit).toLocaleString()}</td>
+                      <td style={{ padding: '8px' }}>
+                        <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: '4px', background: row.profit >= 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)', color: row.profit >= 0 ? '#10b981' : '#ef4444' }}>
+                          {row.profit >= 0 ? 'Profitable' : 'Loss'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p style={{ marginTop: '1rem', fontSize: '0.7rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                *This simulates varying Conversion and Unit Costs simultaneously.
+              </p>
+            </div>
+          </>
+        )}
+
         {/* Strategic Recommendations */}
-        {insights.length > 0 && (
+        {insights.tips.length > 0 && (
           <div className="card" style={{ borderLeft: '4px solid #f59e0b' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
               <Lightbulb size={24} className="text-warning" />
               <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '800' }}>Strategic Recommendations</h3>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-              {insights.map((insight, idx) => (
+              {insights.tips.map((insight, idx) => (
                 <div key={idx} style={{ padding: '15px', borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--glass-border)', position: 'relative' }}>
                   <div style={{ position: 'absolute', top: '10px', right: '10px', fontSize: '0.65rem', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', background: insight.priority === 'High' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(255, 255, 255, 0.05)', color: insight.priority === 'High' ? '#ef4444' : '#94a3b8', border: '1px solid currentColor' }}>
                     {insight.priority} Priority
