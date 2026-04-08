@@ -340,31 +340,33 @@ const App = () => {
           <input type="number" value={unitCost} onChange={(e) => setUnitCost(parseFloat(e.target.value) || 0)} step="0.1" />
         </div>
 
-        <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
-          <label style={{ fontWeight: '700', color: 'white', marginBottom: '10px', display: 'block' }}>User Cost Model</label>
-          <div className="mode-toggle" style={{ marginBottom: '10px' }}>
-            <button 
-              className={`mode-btn ${!isBaselineCostsForAll ? 'active' : ''}`} 
-              onClick={() => setIsBaselineCostsForAll(false)}
-              style={{ fontSize: '0.7rem' }}
-            >
-              Independent
-            </button>
-            <button 
-              className={`mode-btn ${isBaselineCostsForAll ? 'active' : ''}`} 
-              onClick={() => setIsBaselineCostsForAll(true)}
-              style={{ fontSize: '0.7rem' }}
-            >
-              Included
-            </button>
+        {mode === 'paid' && (
+          <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
+            <label style={{ fontWeight: '700', color: 'white', marginBottom: '10px', display: 'block' }}>User Cost Model</label>
+            <div className="mode-toggle" style={{ marginBottom: '10px' }}>
+              <button 
+                className={`mode-btn ${!isBaselineCostsForAll ? 'active' : ''}`} 
+                onClick={() => setIsBaselineCostsForAll(false)}
+                style={{ fontSize: '0.7rem' }}
+              >
+                Independent
+              </button>
+              <button 
+                className={`mode-btn ${isBaselineCostsForAll ? 'active' : ''}`} 
+                onClick={() => setIsBaselineCostsForAll(true)}
+                style={{ fontSize: '0.7rem' }}
+              >
+                Included
+              </button>
+            </div>
+            <p style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: '1.4', fontStyle: 'italic', marginBottom: '20px' }}>
+              {isBaselineCostsForAll 
+                ? "Every paid user starts as a free user. Base usage is counted for the entire audience."
+                : "Paid users are removed from the free pool. Costs are independent."
+              }
+            </p>
           </div>
-          <p style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: '1.4', fontStyle: 'italic', marginBottom: '20px' }}>
-            {isBaselineCostsForAll 
-              ? "Every paid user starts as a free user. Base usage is counted for the entire audience."
-              : "Paid users are removed from the free pool. Costs are independent."
-            }
-          </p>
-        </div>
+        )}
 
         {mode === 'paid' && (
           <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
