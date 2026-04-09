@@ -188,12 +188,92 @@ input[type="number"]:focus {
   line-height: 1.6;
 }
 
-@media (max-width: 900px) {
-  .dashboard {
-    grid-template-columns: 1fr;
+@media (min-width: 1400px) {
+  .dashboard.simulator-active {
+    max-width: 1600px;
+    grid-template-columns: 320px 1fr 1fr;
   }
-  .inputs-sidebar {
-    position: relative;
-    top: 0;
-  }
+}
+
+.simulator-active .inputs-sidebar {
+  border-right: 1px solid var(--glass-border);
+}
+
+.simulator-active .main-content {
+  display: contents; /* Allow children to be grid items of the dashboard */
+}
+
+/* Gauge Animation */
+@keyframes dash {
+  from { stroke-dashoffset: 251.2; }
+}
+
+path[stroke-dasharray] {
+  animation: dash 1s ease-out forwards;
+}
+
+/* Insight Cards */
+.insight-alert {
+  padding: 1rem;
+  border-radius: 12px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  border: 1px solid transparent;
+  animation: slideIn 0.3s ease-out;
+}
+
+.insight-alert.warning { background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+.insight-alert.risk { background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.2); color: #f87171; }
+.insight-alert.opt { background: rgba(99, 102, 241, 0.1); border-color: rgba(99, 102, 241, 0.2); color: #818cf8; }
+.insight-alert.opportunity { background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.2); color: #34d399; }
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.control-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.sim-slider {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 4px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 2px;
+  outline: none;
+  margin-bottom: 20px;
+}
+
+.sim-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  background: var(--accent-color);
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(99, 102, 241, 0.5);
+  transition: var(--transition);
+}
+
+.sim-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+
+.comparative-header {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 1.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--glass-border);
 }

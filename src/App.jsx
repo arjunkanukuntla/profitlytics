@@ -24,6 +24,55 @@ import {
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 
+const ProfitGauge = ({ margin }) => {
+  const normalizedMargin = Math.min(Math.max(margin, -100), 100);
+  const rotation = (normalizedMargin / 100) * 90; // -90 to 90 degrees
+  
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '120px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      <svg width="200" height="100" viewBox="0 0 200 100">
+        <path d="M20,100 A80,80 0 0,1 180,100" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="12" strokeLinecap="round" />
+        <path d="M20,100 A80,80 0 0,1 180,100" fill="none" 
+          stroke={margin >= 0 ? '#10b981' : '#ef4444'} 
+          strokeWidth="12" 
+          strokeLinecap="round"
+          strokeDasharray="251.2"
+          strokeDashoffset={251.2 * (1 - (Math.abs(rotation + 90) / 180))}
+        />
+        <line x1="100" y1="100" x2={100 + 70 * Math.cos((rotation - 90) * Math.PI / 180)} y2={100 + 70 * Math.sin((rotation - 90) * Math.PI / 180)} 
+          stroke="white" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="100" cy="100" r="5" fill="white" />
+      </svg>
+      <div style={{ marginTop: '-20px', textAlign: 'center' }}>
+        <div style={{ fontSize: '1.5rem', fontWeight: '900', color: margin >= 0 ? '#10b981' : '#ef4444' }}>{margin.toFixed(1)}%</div>
+        <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px' }}>Net Margin</div>
+      </div>
+    </div>
+  );
+};
+
+const ConversionFunnel = ({ total, free, paid }) => {
+  const paidPercent = total > 0 ? (paid / total * 100).toFixed(1) : 0;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px 0' }}>
+      <div style={{ height: '40px', background: 'rgba(99, 102, 241, 0.2)', borderRadius: '8px', display: 'flex', alignItems: 'center', padding: '0 15px', border: '1px solid rgba(99, 102, 241, 0.3)' }}>
+        <div style={{ flex: 1, fontSize: '0.75rem', fontWeight: '600' }}>TOTAL AUDIENCE</div>
+        <div style={{ fontWeight: '800' }}>{Math.round(total).toLocaleString()}</div>
+      </div>
+      <div style={{ alignSelf: 'center', borderLeft: '1px dashed var(--glass-border)', height: '10px' }}></div>
+      <div style={{ height: '40px', background: 'rgba(255, 255, 255, 0.05)', borderRadius: '8px', display: 'flex', alignItems: 'center', padding: '0 15px', width: '90%', marginLeft: '5%', border: '1px solid var(--glass-border)' }}>
+        <div style={{ flex: 1, fontSize: '0.75rem' }}>FREE USERS</div>
+        <div style={{ fontWeight: '700' }}>{Math.round(free).toLocaleString()}</div>
+      </div>
+      <div style={{ alignSelf: 'center', borderLeft: '1px dashed var(--glass-border)', height: '10px' }}></div>
+      <div style={{ height: '40px', background: 'rgba(16, 185, 129, 0.2)', borderRadius: '8px', display: 'flex', alignItems: 'center', padding: '0 15px', width: '80%', marginLeft: '10%', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
+        <div style={{ flex: 1, fontSize: '0.75rem', fontWeight: '600' }}>PAID CUSTOMERS</div>
+        <div style={{ fontWeight: '800' }}>{Math.round(paid).toLocaleString()} ({paidPercent}%)</div>
+      </div>
+    </div>
+  );
+};
+
 ChartJS.register(
   CategoryScale,
   LinearScale,
@@ -44,9 +93,13 @@ const App = () => {
   const [freeUsage, setFreeUsage] = useState(1);
   
   // Scenario Simulator States
+  const [isSimulatorMode, setIsSimulatorMode] = useState(false);
   const [simPriceChange, setSimPriceChange] = useState(0);
   const [simConvChange, setSimConvChange] = useState(0);
   const [simChurnChange, setSimChurnChange] = useState(0);
+  const [simGrowth, setSimGrowth] = useState(0);
+  const [simInfraScale, setSimInfraScale] = useState(0);
+  const [simCostReduction, setSimCostReduction] = useState(0);
   
   const [plans, setPlans] = useState([
     { id: 1, name: 'Subscription 1', price: 199, conversionRate: 2, usage: 20, paidUsers: 20 }
@@ -197,10 +250,12 @@ const App = () => {
     };
   }, [mode, unitCost, totalUsers, commissionRate, freeUsage, plans, expenses, isBaselineCostsForAll]);
 
-  // Scenario / Projected Financials Engine
+  // Advanced Scenario / Projected Financials Engine
   const projectedFinancials = useMemo(() => {
-    if (mode === 'total') return null;
-
+    // Basic scenario variables
+    const pTotalUsers = totalUsers * (1 + simGrowth / 100);
+    const pUnitCost = unitCost * (1 - simCostReduction / 100);
+    
     let totalRevenue = 0;
     let totalPaidUsageCost = 0;
     let totalPaidUsersCount = 0;
@@ -208,31 +263,67 @@ const App = () => {
     plans.forEach(plan => {
       const pPrice = plan.price * (1 + simPriceChange / 100);
       const pConv = (plan.conversionRate / 100) * (1 + simConvChange / 100);
-      const pPaidUsers = Math.round(totalUsers * pConv);
+      const pPaidUsers = Math.round(pTotalUsers * pConv);
       
       totalRevenue += pPaidUsers * pPrice;
-      totalPaidUsageCost += pPaidUsers * plan.usage * unitCost;
+      totalPaidUsageCost += pPaidUsers * plan.usage * pUnitCost;
       totalPaidUsersCount += pPaidUsers;
     });
 
-    const freeUsersToCharge = isBaselineCostsForAll ? totalUsers : Math.max(0, totalUsers - totalPaidUsersCount);
-    const freeUsageCost = freeUsersToCharge * freeUsage * unitCost;
+    const freeUsersToCharge = isBaselineCostsForAll ? pTotalUsers : Math.max(0, pTotalUsers - totalPaidUsersCount);
+    const freeUsageCost = freeUsersToCharge * freeUsage * pUnitCost;
     const commission = totalRevenue * (commissionRate / 100);
-    const totalExpenses = expenses.marketing + expenses.other;
+    
+    // Scaling Infrastructure: Every 10% growth increases infra cost by simInfraScale%
+    const growthSteps = simGrowth / 10;
+    const infraScalingFactor = 1 + (growthSteps * (simInfraScale / 100));
+    const pInfraExpenses = expenses.other * infraScalingFactor;
+    const pMarketingExpenses = expenses.marketing * (1 + simGrowth / 100); // Assume marketing scales with user base
+    const pTotalExpenses = pInfraExpenses + pMarketingExpenses;
     
     const operationalCost = totalPaidUsageCost + freeUsageCost + commission;
-    const totalCost = operationalCost + totalExpenses;
+    const totalCost = operationalCost + pTotalExpenses;
     const profit = totalRevenue - totalCost;
     const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;
 
-    // Projected LTV & Unit Economics (Simple approx for comparison)
+    // Projected LTV & Unit Economics
     const avgPrice = (plans.reduce((acc, p) => acc + p.price, 0) / (plans.length || 1)) * (1 + simPriceChange / 100);
-    const avgUsageCost = (plans.reduce((acc, p) => acc + p.usage, 0) / (plans.length || 1)) * unitCost;
-    const pCommissionRate = commissionRate / 100;
-    const marginPerUser = avgPrice * (1 - pCommissionRate) - avgUsageCost;
-    
+    const avgUsageCost = (plans.reduce((acc, p) => acc + p.usage, 0) / (plans.length || 1)) * pUnitCost;
+    const marginPerUser = avgPrice * (1 - commissionRate/100) - avgUsageCost;
     const pChurn = Math.max(0.1, (churnRate / 100) * (1 + simChurnChange / 100));
     const pLtv = marginPerUser / pChurn;
+
+    // Rule-based Solver Insights
+    const simInsights = [];
+    if (freeUsageCost > (totalCost * 0.5)) {
+      simInsights.push({ 
+        type: 'warning', 
+        label: 'Free Tier Burn', 
+        text: 'Your free users are costing you >50% of your total burn. Consider reducing usage limits or adding a baseline fee.' 
+      });
+    }
+    if (profit < financials.profit && simGrowth > 0) {
+      simInsights.push({ 
+        type: 'risk', 
+        label: 'Scaling Risk', 
+        text: 'Scaling the user base is actually increasing your losses. Your unit economics need optimization before growth.' 
+      });
+    }
+    const totalConv = (totalPaidUsersCount / pTotalUsers) * 100;
+    if (totalConv < 2) {
+      simInsights.push({ 
+        type: 'opt', 
+        label: 'Low Conversion', 
+        text: 'Average conversion is below 2%. Even a small lift here will drastically move your profit needle.' 
+      });
+    }
+    if (profit > financials.profit && simPriceChange > 0) {
+      simInsights.push({ 
+        type: 'opportunity', 
+        label: 'Pricing Power', 
+        text: 'Your current simulation suggests significant margin expansion from this price hike despite conversion risks.' 
+      });
+    }
 
     return { 
       revenue: totalRevenue, 
@@ -240,9 +331,16 @@ const App = () => {
       profit, 
       margin, 
       ltv: pLtv,
-      deltaProfit: profit - financials.profit
+      deltaProfit: profit - financials.profit,
+      deltaMargin: margin - financials.margin,
+      freeUsers: pTotalUsers - totalPaidUsersCount,
+      paidUsers: totalPaidUsersCount,
+      totalUsers: pTotalUsers,
+      freeCost: freeUsageCost,
+      paidCost: totalPaidUsageCost,
+      insights: simInsights
     };
-  }, [plans, simPriceChange, simConvChange, simChurnChange, totalUsers, unitCost, freeUsage, commissionRate, expenses, isBaselineCostsForAll, financials.profit, churnRate, mode]);
+  }, [plans, simPriceChange, simConvChange, simChurnChange, simGrowth, simInfraScale, simCostReduction, totalUsers, unitCost, freeUsage, commissionRate, expenses, isBaselineCostsForAll, financials.profit, financials.margin, churnRate]);
 
   const insights = useMemo(() => {
     if (mode === 'total' || financials.revenue === 0) return { tips: [], ltv: 0, ltvCacRatio: 0, paybackPeriod: 0 };
@@ -370,242 +468,257 @@ const App = () => {
   };
 
   return (
-    <div className="dashboard">
+    <div className={`dashboard ${isSimulatorMode ? 'simulator-active' : ''}`}>
       <aside className="card inputs-sidebar" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
-          <Calculator className="text-secondary" size={24} />
-          <h1>Profitlytics</h1>
-        </div>
-
-        <div className="mode-toggle">
-          <button className={`mode-btn ${mode === 'total' ? 'active' : ''}`} onClick={() => setMode('total')}>Total Cost</button>
-          <button className={`mode-btn ${mode === 'paid' ? 'active' : ''}`} onClick={() => setMode('paid')}>Free vs Paid</button>
-        </div>
-
-        <div className="input-group">
-          <label><Users size={14} /> Total Users</label>
-          <input type="number" value={totalUsers} onChange={handleTotalUsersChange} />
-        </div>
-
-        <div className="input-group">
-          <label><TrendingUp size={14} /> Unit Cost (₹)</label>
-          <input type="number" value={unitCost} onChange={(e) => setUnitCost(parseFloat(e.target.value) || 0)} step="0.1" />
-        </div>
-
-        {mode === 'paid' && (
-          <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
-            <label style={{ fontWeight: '700', color: 'white', marginBottom: '10px', display: 'block' }}>User Cost Model</label>
-            <div className="mode-toggle" style={{ marginBottom: '10px' }}>
-              <button 
-                className={`mode-btn ${!isBaselineCostsForAll ? 'active' : ''}`} 
-                onClick={() => setIsBaselineCostsForAll(false)}
-                style={{ fontSize: '0.7rem' }}
-              >
-                Independent
-              </button>
-              <button 
-                className={`mode-btn ${isBaselineCostsForAll ? 'active' : ''}`} 
-                onClick={() => setIsBaselineCostsForAll(true)}
-                style={{ fontSize: '0.7rem' }}
-              >
-                Included
-              </button>
-            </div>
-            <p style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: '1.4', fontStyle: 'italic', marginBottom: '20px' }}>
-              {isBaselineCostsForAll 
-                ? "Every paid user starts as a free user. Base usage is counted for the entire audience."
-                : "Paid users are removed from the free pool. Costs are independent."
-              }
-            </p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Calculator className="text-secondary" size={24} />
+            <h1 style={{ margin: 0, fontSize: '1.2rem' }}>Profitlytics</h1>
           </div>
-        )}
+          <button 
+            onClick={() => setIsSimulatorMode(!isSimulatorMode)}
+            style={{ 
+              background: isSimulatorMode ? 'var(--accent-color)' : 'rgba(255,255,255,0.05)',
+              border: 'none',
+              padding: '6px 12px',
+              borderRadius: '8px',
+              color: 'white',
+              fontSize: '0.7rem',
+              fontWeight: '800',
+              cursor: 'pointer',
+              transition: 'var(--transition)',
+              boxShadow: isSimulatorMode ? '0 0 15px rgba(99, 102, 241, 0.4)' : 'none'
+            }}
+          >
+            {isSimulatorMode ? 'EXIT WORKSHOP' : 'SIMULATE'}
+          </button>
+        </div>
 
-        {mode === 'paid' && (
-          <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-              <label style={{ margin: 0, fontWeight: '700', color: 'white' }}>Subscription Tiers</label>
-              <button onClick={addPlan} className="mode-btn" style={{ padding: '4px 8px', fontSize: '0.7rem' }}>
-                <Plus size={12} /> Add Plan
-              </button>
+        {!isSimulatorMode ? (
+          <>
+            <div className="mode-toggle">
+              <button className={`mode-btn ${mode === 'total' ? 'active' : ''}`} onClick={() => setMode('total')}>Total Cost</button>
+              <button className={`mode-btn ${mode === 'paid' ? 'active' : ''}`} onClick={() => setMode('paid')}>Free vs Paid</button>
             </div>
-            
-            {plans.map((plan) => (
-              <div key={plan.id} className="card" style={{ marginBottom: '15px', padding: '12px', background: 'rgba(255,255,255,0.02)' }}>
-                <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-                  <input 
-                    style={{ background: 'transparent', border: 'none', borderBottom: '1px solid var(--glass-border)', padding: '2px', fontSize: '0.9rem', width: '100%', fontWeight: '600' }}
-                    value={plan.name}
-                    onChange={(e) => handlePlanChange(plan.id, 'name', e.target.value)}
-                  />
-                  <button onClick={() => removePlan(plan.id)} style={{ background: 'transparent', border: 'none', color: 'var(--error-color)', cursor: 'pointer' }}>
-                    <Trash2 size={14} />
+
+            <div className="input-group">
+              <label><Users size={14} /> Total Users</label>
+              <input type="number" value={totalUsers} onChange={handleTotalUsersChange} />
+            </div>
+
+            <div className="input-group">
+              <label><TrendingUp size={14} /> Unit Cost (₹)</label>
+              <input type="number" value={unitCost} onChange={(e) => setUnitCost(parseFloat(e.target.value) || 0)} step="0.1" />
+            </div>
+
+            {mode === 'paid' && (
+              <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
+                <label style={{ fontWeight: '700', color: 'white', marginBottom: '10px', display: 'block' }}>User Cost Model</label>
+                <div className="mode-toggle" style={{ marginBottom: '10px' }}>
+                  <button 
+                    className={`mode-btn ${!isBaselineCostsForAll ? 'active' : ''}`} 
+                    onClick={() => setIsBaselineCostsForAll(false)}
+                    style={{ fontSize: '0.7rem' }}
+                  >
+                    Independent
+                  </button>
+                  <button 
+                    className={`mode-btn ${isBaselineCostsForAll ? 'active' : ''}`} 
+                    onClick={() => setIsBaselineCostsForAll(true)}
+                    style={{ fontSize: '0.7rem' }}
+                  >
+                    Included
                   </button>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                  <div>
-                    <label style={{ fontSize: '0.7rem' }}>Price (₹)</label>
-                    <input type="number" value={plan.price || ''} onChange={(e) => handlePlanChange(plan.id, 'price', parseFloat(e.target.value) || 0)} />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '0.7rem' }}>Units</label>
-                    <input type="number" value={plan.usage || ''} onChange={(e) => handlePlanChange(plan.id, 'usage', parseFloat(e.target.value) || 0)} />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '0.7rem' }}>Conv %</label>
-                    <input type="number" value={plan.conversionRate || ''} onChange={(e) => handlePlanChange(plan.id, 'conversionRate', parseFloat(e.target.value) || 0)} step="0.1" />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '0.7rem' }}>Count</label>
-                    <input type="number" value={plan.paidUsers || ''} onChange={(e) => handlePlanChange(plan.id, 'paidUsers', parseInt(e.target.value) || 0)} />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="input-group">
-          <label>Free Usage (units)</label>
-          <input type="number" value={freeUsage || ''} onChange={(e) => setFreeUsage(parseFloat(e.target.value) || 0)} />
-        </div>
-
-        <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
-          <label style={{ fontWeight: '700', color: 'white', marginBottom: '15px', display: 'block' }}>Fixed Expenses (Monthly)</label>
-          <div className="input-group">
-            <label><Zap size={14} /> Marketing / Ads (₹)</label>
-            <input type="number" value={expenses.marketing || ''} onChange={(e) => handleExpenseChange('marketing', parseFloat(e.target.value) || 0)} />
-          </div>
-          <div className="input-group">
-            <label><Settings size={14} /> Servers & Tools (₹)</label>
-            <input type="number" value={expenses.other || ''} onChange={(e) => handleExpenseChange('other', parseFloat(e.target.value) || 0)} />
-          </div>
-        </div>
-
-        {mode === 'paid' && (
-          <div className="input-group">
-            <label>Platform Commission (%)</label>
-            <select 
-              value={isCustomCommission ? 'custom' : commissionRate} 
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val === 'custom') {
-                  setIsCustomCommission(true);
-                  setIsEditingCustom(true);
-                } else {
-                  setIsCustomCommission(false);
-                  setIsEditingCustom(false);
-                  const rate = parseFloat(val);
-                  setCommissionRate(rate);
-                  // Set readable name
-                  if (rate === 15) setCommissionName('PlayStore');
-                  if (rate === 30) setCommissionName('AppStore');
-                  if (rate === 2) setCommissionName('Razorpay');
-                  if (rate === 0) setCommissionName('None');
-                }
-              }}
-            >
-              <option value="15">PlayStore (15%)</option>
-              <option value="30">AppStore (30%)</option>
-              <option value="2">Razorpay (2%)</option>
-              <option value="0">None (0%)</option>
-              <option value="custom">Custom...</option>
-            </select>
-          </div>
-        )}
-
-        {isCustomCommission && mode === 'paid' && (
-          <div style={{ marginTop: '10px', padding: '15px', background: 'rgba(99, 102, 241, 0.05)', borderRadius: '12px', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
-            {isEditingCustom ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div className="input-group" style={{ marginBottom: '8px' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: '600' }}>Platform Name</label>
-                  <input 
-                    type="text" 
-                    value={commissionName} 
-                    placeholder="e.g. Stripe, Paddle"
-                    onChange={(e) => setCommissionName(e.target.value)} 
-                    style={{ background: 'rgba(0,0,0,0.2)' }}
-                  />
-                </div>
-                <div className="input-group" style={{ marginBottom: '12px' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: '600' }}>Commission Rate (%)</label>
-                  <input 
-                    type="number" 
-                    value={commissionRate || ''} 
-                    onChange={(e) => setCommissionRate(parseFloat(e.target.value) || 0)} 
-                    style={{ background: 'rgba(0,0,0,0.2)' }}
-                  />
-                </div>
-                <button 
-                  onClick={() => setIsEditingCustom(false)}
-                  className="mode-btn active" 
-                  style={{ width: '100%', fontSize: '0.75rem', padding: '8px' }}
-                >
-                  Apply Custom Platform
-                </button>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div>
-                  <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Current Platform</div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: '700', color: 'white' }}>{commissionName} ({commissionRate}%)</div>
-                </div>
-                <button 
-                  onClick={() => setIsEditingCustom(true)}
-                  style={{ background: 'transparent', border: 'none', color: 'var(--accent-color)', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer', textDecoration: 'underline' }}
-                >
-                  Edit
-                </button>
+                <p style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: '1.4', fontStyle: 'italic', marginBottom: '20px' }}>
+                  {isBaselineCostsForAll 
+                    ? "Every paid user starts as a free user. Base usage is counted for the entire audience."
+                    : "Paid users are removed from the free pool. Costs are independent."
+                  }
+                </p>
               </div>
             )}
+
+            {mode === 'paid' && (
+              <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                  <label style={{ margin: 0, fontWeight: '700', color: 'white' }}>Subscription Tiers</label>
+                  <button onClick={addPlan} className="mode-btn" style={{ padding: '4px 8px', fontSize: '0.7rem' }}>
+                    <Plus size={12} /> Add Plan
+                  </button>
+                </div>
+                
+                {plans.map((plan) => (
+                  <div key={plan.id} className="card" style={{ marginBottom: '15px', padding: '12px', background: 'rgba(255,255,255,0.02)' }}>
+                    <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                      <input 
+                        style={{ background: 'transparent', border: 'none', borderBottom: '1px solid var(--glass-border)', padding: '2px', fontSize: '0.9rem', width: '100%', fontWeight: '600' }}
+                        value={plan.name}
+                        onChange={(e) => handlePlanChange(plan.id, 'name', e.target.value)}
+                      />
+                      <button onClick={() => removePlan(plan.id)} style={{ background: 'transparent', border: 'none', color: 'var(--error-color)', cursor: 'pointer' }}>
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                      <div>
+                        <label style={{ fontSize: '0.7rem' }}>Price (₹)</label>
+                        <input type="number" value={plan.price || ''} onChange={(e) => handlePlanChange(plan.id, 'price', parseFloat(e.target.value) || 0)} />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '0.7rem' }}>Units</label>
+                        <input type="number" value={plan.usage || ''} onChange={(e) => handlePlanChange(plan.id, 'usage', parseFloat(e.target.value) || 0)} />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '0.7rem' }}>Conv %</label>
+                        <input type="number" value={plan.conversionRate || ''} onChange={(e) => handlePlanChange(plan.id, 'conversionRate', parseFloat(e.target.value) || 0)} step="0.1" />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '0.7rem' }}>Count</label>
+                        <input type="number" value={plan.paidUsers || ''} onChange={(e) => handlePlanChange(plan.id, 'paidUsers', parseInt(e.target.value) || 0)} />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="input-group">
+              <label>Free Usage (units)</label>
+              <input type="number" value={freeUsage || ''} onChange={(e) => setFreeUsage(parseFloat(e.target.value) || 0)} />
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
+              <label style={{ fontWeight: '700', color: 'white', marginBottom: '15px', display: 'block' }}>Fixed Expenses (Monthly)</label>
+              <div className="input-group">
+                <label><Zap size={14} /> Marketing / Ads (₹)</label>
+                <input type="number" value={expenses.marketing || ''} onChange={(e) => handleExpenseChange('marketing', parseFloat(e.target.value) || 0)} />
+              </div>
+              <div className="input-group">
+                <label><Settings size={14} /> Servers & Tools (₹)</label>
+                <input type="number" value={expenses.other || ''} onChange={(e) => handleExpenseChange('other', parseFloat(e.target.value) || 0)} />
+              </div>
+            </div>
+
+            <div className="input-group">
+              <label>Platform Commission (%)</label>
+              <select 
+                value={isCustomCommission ? 'custom' : commissionRate} 
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'custom') {
+                    setIsCustomCommission(true);
+                    setIsEditingCustom(true);
+                  } else {
+                    setIsCustomCommission(false);
+                    setIsEditingCustom(false);
+                    const rate = parseFloat(val);
+                    setCommissionRate(rate);
+                    if (rate === 15) setCommissionName('PlayStore');
+                    if (rate === 30) setCommissionName('AppStore');
+                    if (rate === 2) setCommissionName('Razorpay');
+                    if (rate === 0) setCommissionName('None');
+                  }
+                }}
+              >
+                <option value="15">PlayStore (15%)</option>
+                <option value="30">AppStore (30%)</option>
+                <option value="2">Razorpay (2%)</option>
+                <option value="0">None (0%)</option>
+                <option value="custom">Custom...</option>
+              </select>
+            </div>
+
+            {/* Advanced Toggle */}
+            <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', padding: '20px 0' }}>
+              <div 
+                onClick={() => setIsAdvancedMode(!isAdvancedMode)}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', opacity: isAdvancedMode ? 1 : 0.6 }}
+              >
+                <label style={{ margin: 0, fontWeight: '700', color: 'white', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                  <Settings size={14} className={isAdvancedMode ? 'text-success' : ''} />
+                  Advanced Analysis
+                </label>
+                <div style={{ width: '32px', height: '18px', background: isAdvancedMode ? 'var(--success-color)' : 'rgba(255,255,255,0.1)', borderRadius: '10px', position: 'relative', transition: 'var(--transition)' }}>
+                  <div style={{ width: '14px', height: '14px', background: 'white', borderRadius: '50%', position: 'absolute', top: '2px', left: isAdvancedMode ? '16px' : '2px', transition: 'var(--transition)' }}></div>
+                </div>
+              </div>
+
+              {isAdvancedMode && (
+                <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                  <div className="input-group">
+                    <label>Monthly Churn Rate (%)</label>
+                    <input type="number" value={churnRate || ''} onChange={(e) => setChurnRate(parseFloat(e.target.value) || 0)} step="0.1" />
+                  </div>
+                  <div className="input-group">
+                    <label>Marketing CAC (₹ / user)</label>
+                    <input type="number" value={cac || ''} onChange={(e) => setCac(parseFloat(e.target.value) || 0)} />
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="simulator-controls" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <label style={{ fontWeight: '800', color: 'white', margin: 0 }}>Simulation Controls</label>
+              <button 
+                onClick={() => { setSimPriceChange(0); setSimConvChange(0); setSimChurnChange(0); setSimGrowth(0); setSimInfraScale(0); setSimCostReduction(0); }}
+                style={{ background: 'transparent', border: 'none', color: 'var(--accent-color)', fontSize: '0.7rem', fontWeight: '700', cursor: 'pointer' }}
+              >
+                RESET ALL
+              </button>
+            </div>
+
+            <div className="input-group">
+              <div className="control-label">
+                <span>User Growth</span>
+                <span style={{ color: simGrowth >= 0 ? 'var(--success-color)' : 'var(--error-color)' }}>{simGrowth > 0 ? '+' : ''}{simGrowth}%</span>
+              </div>
+              <input type="range" className="sim-slider" min="-50" max="500" step="10" value={simGrowth} onChange={(e) => setSimGrowth(parseInt(e.target.value))} />
+            </div>
+
+            <div className="input-group">
+              <div className="control-label">
+                <span>Price Shift</span>
+                <span style={{ color: simPriceChange >= 0 ? 'var(--success-color)' : 'var(--error-color)' }}>{simPriceChange > 0 ? '+' : ''}{simPriceChange}%</span>
+              </div>
+              <input type="range" className="sim-slider" min="-50" max="100" step="5" value={simPriceChange} onChange={(e) => setSimPriceChange(parseInt(e.target.value))} />
+            </div>
+
+            <div className="input-group">
+              <div className="control-label">
+                <span>Conversion Shift</span>
+                <span style={{ color: simConvChange >= 0 ? 'var(--success-color)' : 'var(--error-color)' }}>{simConvChange > 0 ? '+' : ''}{simConvChange}%</span>
+              </div>
+              <input type="range" className="sim-slider" min="-50" max="50" step="1" value={simConvChange} onChange={(e) => setSimConvChange(parseInt(e.target.value))} />
+            </div>
+
+            <div className="input-group">
+              <div className="control-label">
+                <span>Cost Reduction (Scale)</span>
+                <span style={{ color: 'var(--success-color)' }}>{simCostReduction}%</span>
+              </div>
+              <input type="range" className="sim-slider" min="0" max="80" step="5" value={simCostReduction} onChange={(e) => setSimCostReduction(parseInt(e.target.value))} />
+            </div>
+
+            <div className="input-group">
+              <div className="control-label">
+                <span>Infra Scaling Penalty</span>
+                <span style={{ color: 'var(--warning-color)' }}>{simInfraScale}%</span>
+              </div>
+              <input type="range" className="sim-slider" min="0" max="100" step="10" value={simInfraScale} onChange={(e) => setSimInfraScale(parseInt(e.target.value))} />
+              <p style={{ fontSize: '0.6rem', color: 'var(--text-secondary)', marginTop: '-15px' }}>Extra infra cost per 10% user growth</p>
+            </div>
           </div>
         )}
-
-        {/* Advanced Toggle */}
-        <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', padding: '20px 0' }}>
-          <div 
-            onClick={() => setIsAdvancedMode(!isAdvancedMode)}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', opacity: isAdvancedMode ? 1 : 0.6 }}
-          >
-            <label style={{ margin: 0, fontWeight: '700', color: 'white', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-              <Settings size={14} className={isAdvancedMode ? 'text-success' : ''} />
-              Advanced Analysis
-            </label>
-            <div style={{ width: '32px', height: '18px', background: isAdvancedMode ? 'var(--success-color)' : 'rgba(255,255,255,0.1)', borderRadius: '10px', position: 'relative', transition: 'var(--transition)' }}>
-              <div style={{ width: '14px', height: '14px', background: 'white', borderRadius: '50%', position: 'absolute', top: '2px', left: isAdvancedMode ? '16px' : '2px', transition: 'var(--transition)' }}></div>
-            </div>
-          </div>
-
-          {isAdvancedMode && (
-            <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
-              <div className="input-group">
-                <label>Monthly Churn Rate (%)</label>
-                <input 
-                  type="number" 
-                  value={churnRate || ''} 
-                  onChange={(e) => setChurnRate(parseFloat(e.target.value) || 0)} 
-                  step="0.1" 
-                />
-              </div>
-              <div className="input-group">
-                <label>Marketing CAC (₹ / user)</label>
-                <input 
-                  type="number" 
-                  value={cac || ''} 
-                  onChange={(e) => setCac(parseFloat(e.target.value) || 0)} 
-                />
-              </div>
-              <p style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
-                These feed into the LTV and unit economics analysis on the dashboard.
-              </p>
-            </div>
-          )}
-        </div>
       </aside>
 
       {/* Main Content */}
-      <main className="main-stats">
-        {/* Top Cards */}
+      <main className="main-content">
+        {!isSimulatorMode ? (
+          <>
+            {/* Top Cards */}
         <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
           <div className="card stat-card">
             <span className="stat-label">GROSS REVENUE</span>
@@ -858,6 +971,90 @@ const App = () => {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+            )}
+          </>
+        ) : (
+          <div style={{ display: 'contents' }}>
+            {/* Baseline Column */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              <div className="comparative-header">Baseline (Current)</div>
+              
+              <div className="card stat-card" style={{ borderLeft: '4px solid var(--text-secondary)' }}>
+                <span className="stat-label">Net Profit</span>
+                <span className={`stat-value ${financials.profit >= 0 ? 'text-success' : 'text-error'}`}>₹{Math.round(financials.profit).toLocaleString()}</span>
+              </div>
+              <div className="card stat-card">
+                <span className="stat-label">Profit Margin</span>
+                <span className="stat-value">{financials.margin.toFixed(1)}%</span>
+              </div>
+
+              <div className="card">
+                <div className="stat-label" style={{ marginBottom: '1rem' }}>Conversion Funnel</div>
+                <ConversionFunnel 
+                  total={totalUsers} 
+                  free={Math.max(0, totalUsers - plans.reduce((s, p) => s + p.paidUsers, 0))} 
+                  paid={plans.reduce((s, p) => s + p.paidUsers, 0)} 
+                />
+              </div>
+
+              <div className="card">
+                <div className="stat-label">LTV / CAC Ratio</div>
+                <div style={{ fontSize: '2rem', fontWeight: '900', color: 'white' }}>{(insights?.ltvCacRatio || 0).toFixed(2)}x</div>
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Healthy target: &gt; 3.0x</div>
+              </div>
+            </div>
+
+            {/* Simulated Column */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              <div className="comparative-header" style={{ color: 'var(--accent-color)', borderColor: 'var(--accent-color)' }}>Simulated Scenario</div>
+              
+              <div className="card stat-card" style={{ background: 'rgba(99, 102, 241, 0.05)', borderLeft: '4px solid var(--accent-color)' }}>
+                <span className="stat-label">Projected Profit</span>
+                <span className={`stat-value ${projectedFinancials.profit >= 0 ? 'text-success' : 'text-error'}`} style={{ fontSize: '1.8rem' }}>
+                  ₹{Math.round(projectedFinancials.profit).toLocaleString()}
+                </span>
+                <div style={{ fontSize: '0.8rem', fontWeight: '700', color: projectedFinancials.deltaProfit >= 0 ? 'var(--success-color)' : 'var(--error-color)', marginTop: '5px' }}>
+                  {projectedFinancials.deltaProfit >= 0 ? '▲' : '▼'} ₹{Math.abs(Math.round(projectedFinancials.deltaProfit)).toLocaleString()} change
+                </div>
+              </div>
+
+              <div className="card">
+                <ProfitGauge margin={projectedFinancials.margin} />
+              </div>
+
+              <div className="card">
+                <div className="stat-label" style={{ marginBottom: '1rem' }}>Simulator Insights</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {projectedFinancials.insights.map((insight, idx) => (
+                    <div key={idx} className={`insight-alert ${insight.type}`}>
+                      {insight.type === 'risk' && <AlertTriangle size={16} />}
+                      {insight.type === 'opportunity' && <TrendingUp size={16} />}
+                      {insight.type === 'warning' && <ShieldAlert size={16} />}
+                      {insight.type === 'opt' && <Target size={16} />}
+                      <div>
+                        <div style={{ fontWeight: '800', fontSize: '0.75rem', textTransform: 'uppercase' }}>{insight.label}</div>
+                        <div>{insight.text}</div>
+                      </div>
+                    </div>
+                  ))}
+                  {projectedFinancials.insights.length === 0 && (
+                    <div style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.8rem', padding: '20px' }}>
+                      Simulation stable. Move sliders to identify risks or opportunities.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="card">
+                <div className="stat-label" style={{ marginBottom: '1rem' }}>Simulated Funnel</div>
+                <ConversionFunnel 
+                  total={projectedFinancials.totalUsers} 
+                  free={projectedFinancials.freeUsers} 
+                  paid={projectedFinancials.paidUsers} 
+                />
+              </div>
             </div>
           </div>
         )}
