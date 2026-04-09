@@ -470,28 +470,9 @@ const App = () => {
   return (
     <div className={`dashboard ${isSimulatorMode ? 'simulator-active' : ''}`}>
       <aside className="card inputs-sidebar" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Calculator className="text-secondary" size={24} />
-            <h1 style={{ margin: 0, fontSize: '1.2rem' }}>Profitlytics</h1>
-          </div>
-          <button 
-            onClick={() => setIsSimulatorMode(!isSimulatorMode)}
-            style={{ 
-              background: isSimulatorMode ? 'var(--accent-color)' : 'rgba(255,255,255,0.05)',
-              border: 'none',
-              padding: '6px 12px',
-              borderRadius: '8px',
-              color: 'white',
-              fontSize: '0.7rem',
-              fontWeight: '800',
-              cursor: 'pointer',
-              transition: 'var(--transition)',
-              boxShadow: isSimulatorMode ? '0 0 15px rgba(99, 102, 241, 0.4)' : 'none'
-            }}
-          >
-            {isSimulatorMode ? 'EXIT WORKSHOP' : 'SIMULATE'}
-          </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
+          <Calculator className="text-secondary" size={24} />
+          <h1 style={{ margin: 0, fontSize: '1.2rem' }}>Profitlytics</h1>
         </div>
 
         {!isSimulatorMode ? (
@@ -656,6 +637,25 @@ const App = () => {
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Scenario Workshop Toggle */}
+            <div style={{ borderTop: '1px solid var(--glass-border)', padding: '20px 0' }}>
+              <div 
+                onClick={() => setIsSimulatorMode(!isSimulatorMode)}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', opacity: isSimulatorMode ? 1 : 0.6 }}
+              >
+                <label style={{ margin: 0, fontWeight: '700', color: 'white', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                  <Calculator size={14} className={isSimulatorMode ? 'text-secondary' : ''} />
+                  Scenario Workshop
+                </label>
+                <div style={{ width: '32px', height: '18px', background: isSimulatorMode ? 'var(--accent-color)' : 'rgba(255,255,255,0.1)', borderRadius: '10px', position: 'relative', transition: 'var(--transition)' }}>
+                  <div style={{ width: '14px', height: '14px', background: 'white', borderRadius: '50%', position: 'absolute', top: '2px', left: isSimulatorMode ? '16px' : '2px', transition: 'var(--transition)' }}></div>
+                </div>
+              </div>
+              <p style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginTop: '8px', fontStyle: 'italic', lineHeight: '1.4' }}>
+                Enable split-screen predictive modeling to test business changes.
+              </p>
             </div>
           </>
         ) : (
@@ -860,8 +860,8 @@ const App = () => {
               </div>
             </div>
           </div>
-          <p style={{ margin: 0, fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
-            *Calculations based on weighted average of all subscription plans. Profit Delta represents changes from your "Current" baseline.
+          <p style={{ margin: 0, fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic', opacity: isSimulatorMode ? 1 : 0.6 }}>
+            *Calculations based on weighted average. Enable "Scenario Workshop" in the sidebar for full comparative analysis.
           </p>
         </div>
 
