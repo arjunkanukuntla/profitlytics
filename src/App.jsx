@@ -43,6 +43,11 @@ const App = () => {
   const [isEditingCustom, setIsEditingCustom] = useState(false);
   const [freeUsage, setFreeUsage] = useState(1);
   
+  // Scenario Simulator States
+  const [simPriceChange, setSimPriceChange] = useState(0);
+  const [simConvChange, setSimConvChange] = useState(0);
+  const [simChurnChange, setSimChurnChange] = useState(0);
+  
   const [plans, setPlans] = useState([
     { id: 1, name: 'Subscription 1', price: 199, conversionRate: 2, usage: 20, paidUsers: 20 }
   ]);
@@ -191,6 +196,53 @@ const App = () => {
       totalPaidUsers: totalPaidUsersCount
     };
   }, [mode, unitCost, totalUsers, commissionRate, freeUsage, plans, expenses, isBaselineCostsForAll]);
+
+  // Scenario / Projected Financials Engine
+  const projectedFinancials = useMemo(() => {
+    if (mode === 'total') return null;
+
+    let totalRevenue = 0;
+    let totalPaidUsageCost = 0;
+    let totalPaidUsersCount = 0;
+
+    plans.forEach(plan => {
+      const pPrice = plan.price * (1 + simPriceChange / 100);
+      const pConv = (plan.conversionRate / 100) * (1 + simConvChange / 100);
+      const pPaidUsers = Math.round(totalUsers * pConv);
+      
+      totalRevenue += pPaidUsers * pPrice;
+      totalPaidUsageCost += pPaidUsers * plan.usage * unitCost;
+      totalPaidUsersCount += pPaidUsers;
+    });
+
+    const freeUsersToCharge = isBaselineCostsForAll ? totalUsers : Math.max(0, totalUsers - totalPaidUsersCount);
+    const freeUsageCost = freeUsersToCharge * freeUsage * unitCost;
+    const commission = totalRevenue * (commissionRate / 100);
+    const totalExpenses = expenses.marketing + expenses.other;
+    
+    const operationalCost = totalPaidUsageCost + freeUsageCost + commission;
+    const totalCost = operationalCost + totalExpenses;
+    const profit = totalRevenue - totalCost;
+    const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;
+
+    // Projected LTV & Unit Economics (Simple approx for comparison)
+    const avgPrice = (plans.reduce((acc, p) => acc + p.price, 0) / (plans.length || 1)) * (1 + simPriceChange / 100);
+    const avgUsageCost = (plans.reduce((acc, p) => acc + p.usage, 0) / (plans.length || 1)) * unitCost;
+    const pCommissionRate = commissionRate / 100;
+    const marginPerUser = avgPrice * (1 - pCommissionRate) - avgUsageCost;
+    
+    const pChurn = Math.max(0.1, (churnRate / 100) * (1 + simChurnChange / 100));
+    const pLtv = marginPerUser / pChurn;
+
+    return { 
+      revenue: totalRevenue, 
+      totalCost, 
+      profit, 
+      margin, 
+      ltv: pLtv,
+      deltaProfit: profit - financials.profit
+    };
+  }, [plans, simPriceChange, simConvChange, simChurnChange, totalUsers, unitCost, freeUsage, commissionRate, expenses, isBaselineCostsForAll, financials.profit, churnRate, mode]);
 
   const insights = useMemo(() => {
     if (mode === 'total' || financials.revenue === 0) return { tips: [], ltv: 0, ltvCacRatio: 0, paybackPeriod: 0 };
@@ -654,6 +706,103 @@ const App = () => {
                   {insights.paybackPeriod === Infinity ? '∞' : `${insights.paybackPeriod.toFixed(1)} mo`}
                 </span>
               </div>
+            </div>
+
+            {/* Scenario Simulator Card */}
+            <div className="card" style={{ background: 'linear-gradient(145deg, rgba(99, 102, 241, 0.05), rgba(16, 185, 129, 0.02))', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <TrendingUp size={20} color="#6366f1" />
+                  <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>Scenario Simulator</h3>
+                </div>
+                <button 
+                  onClick={() => { setSimPriceChange(0); setSimConvChange(0); setSimChurnChange(0); }}
+                  style={{ background: 'rgba(255,255,255,0.05)', border: 'none', padding: '4px 12px', borderRadius: '4px', color: 'var(--text-secondary)', fontSize: '0.75rem', cursor: 'pointer' }}
+                >
+                  Reset
+                </button>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', marginBottom: '1.5rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                  <div className="input-group">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                      <label style={{ fontSize: '0.75rem' }}>Price Hike / Discount</label>
+                      <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simPriceChange >= 0 ? '#10b981' : '#ef4444' }}>
+                        {simPriceChange > 0 ? '+' : ''}{simPriceChange}%
+                      </span>
+                    </div>
+                    <input 
+                      type="range" min="-50" max="100" step="5" 
+                      value={simPriceChange} 
+                      onChange={(e) => setSimPriceChange(parseInt(e.target.value))}
+                      style={{ width: '100%', height: '4px', accentColor: '#6366f1' }}
+                    />
+                  </div>
+                  <div className="input-group">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                      <label style={{ fontSize: '0.75rem' }}>Conversion Shift</label>
+                      <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simConvChange >= 0 ? '#10b981' : '#ef4444' }}>
+                        {simConvChange > 0 ? '+' : ''}{simConvChange}%
+                      </span>
+                    </div>
+                    <input 
+                      type="range" min="-50" max="50" step="5" 
+                      value={simConvChange} 
+                      onChange={(e) => setSimConvChange(parseInt(e.target.value))}
+                      style={{ width: '100%', height: '4px', accentColor: '#10b981' }}
+                    />
+                  </div>
+                  <div className="input-group">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                      <label style={{ fontSize: '0.75rem' }}>Churn Rate Shift</label>
+                      <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simChurnChange <= 0 ? '#10b981' : '#ef4444' }}>
+                        {simChurnChange > 0 ? '+' : ''}{simChurnChange}%
+                      </span>
+                    </div>
+                    <input 
+                      type="range" min="-50" max="100" step="5" 
+                      value={simChurnChange} 
+                      onChange={(e) => setSimChurnChange(parseInt(e.target.value))}
+                      style={{ width: '100%', height: '4px', accentColor: '#f59e0b' }}
+                    />
+                  </div>
+                </div>
+
+                <div className="card" style={{ background: 'rgba(0,0,0,0.2)', padding: '15px' }}>
+                  <h4 style={{ margin: '0 0 10px 0', fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Projected Impact</h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                      <span color="var(--text-secondary)">Net Profit</span>
+                      <span style={{ color: projectedFinancials?.profit >= financials.profit ? '#10b981' : '#ef4444', fontWeight: '800' }}>
+                        ₹{Math.round(projectedFinancials?.profit || 0).toLocaleString()}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                      <span color="var(--text-secondary)">Monthly Revenue</span>
+                      <span style={{ color: 'white', fontWeight: '600' }}>
+                        ₹{Math.round(projectedFinancials?.revenue || 0).toLocaleString()}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                      <span color="var(--text-secondary)">Customer LTV</span>
+                      <span style={{ color: projectedFinancials?.ltv >= insights.ltv ? '#10b981' : '#ef4444', fontWeight: '600' }}>
+                        ₹{Math.round(projectedFinancials?.ltv || 0).toLocaleString()}
+                      </span>
+                    </div>
+                    <div style={{ borderTop: '1px solid var(--glass-border)', marginTop: '5px', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit Delta</span>
+                      <span style={{ fontSize: '1rem', fontWeight: '900', color: (projectedFinancials?.deltaProfit || 0) >= 0 ? '#10b981' : '#ef4444' }}>
+                        {(projectedFinancials?.deltaProfit || 0) >= 0 ? '+' : ''}
+                        ₹{Math.round(projectedFinancials?.deltaProfit || 0).toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <p style={{ margin: 0, fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                *Calculations based on weighted average of all subscription plans. Profit Delta represents changes from your "Current" baseline.
+              </p>
             </div>
 
             <div className="card">
