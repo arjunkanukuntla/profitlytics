@@ -13,7 +13,8 @@ import {
   Zap,
   Lightbulb,
   AlertTriangle,
-  ShieldAlert
+  ShieldAlert,
+  ArrowLeft
 } from 'lucide-react';
 import {
   Chart as ChartJS,
@@ -152,7 +153,7 @@ const App = () => {
   };
 
   const handleTotalUsersChange = (e) => {
-    const val = parseFloat(e.target.value) || 0;
+    const val = Math.max(0, parseFloat(e.target.value) || 0);
     setTotalUsers(val);
     // SCALE ALL PLANS based on their conversion rate
     setPlans(prev => prev.map(plan => ({
@@ -164,12 +165,17 @@ const App = () => {
   const handlePlanChange = (id, field, value) => {
     setPlans(prev => prev.map(plan => {
       if (plan.id === id) {
-        const updatedPlan = { ...plan, [field]: value };
+        // HACK/FIX: Force all numeric plan updates to be non-negative
+        const numericFields = ['price', 'usage', 'conversionRate', 'paidUsers'];
+        const sanitizedValue = numericFields.includes(field) ? Math.max(0, parseFloat(value) || 0) : value;
+        
+        const updatedPlan = { ...plan, [field]: sanitizedValue };
+        
         // Sync logic for paidUsers and conversionRate within the plan
         if (field === 'conversionRate') {
-          updatedPlan.paidUsers = Math.round(totalUsers * (parseFloat(value) / 100)) || 0;
+          updatedPlan.paidUsers = Math.round(totalUsers * (parseFloat(sanitizedValue) / 100)) || 0;
         } else if (field === 'paidUsers') {
-          updatedPlan.conversionRate = totalUsers > 0 ? (parseFloat(value) / totalUsers) * 100 : 0;
+          updatedPlan.conversionRate = totalUsers > 0 ? (parseFloat(sanitizedValue) / totalUsers) * 100 : 0;
         }
         return updatedPlan;
       }
@@ -398,19 +404,28 @@ const App = () => {
     const variations = [-20, -10, 0, 10, 20];
     const results = variations.map(v => {
       const vUnitCost = unitCost * (1 + v/100);
-      const vConv = (plans[0]?.conversionRate || 0) * (1 + v/100);
       
-      // Rough approximation for first plan impact
-      const vPaidUsers = totalUsers * (vConv/100);
-      const vRev = vPaidUsers * (plans[0]?.price || 0);
-      const vCost = (vPaidUsers * (plans[0]?.usage || 0) * vUnitCost) + (totalUsers * freeUsage * vUnitCost);
-      const vProfit = vRev - vCost - (financials.expenses + (vRev * commissionRate / 100));
+      let vTotalRev = 0;
+      let vTotalCost = 0;
+      
+      // Scale all plans for sensitivity check
+      plans.forEach(plan => {
+        const vConv = (plan.conversionRate || 0) * (1 + v/100);
+        const vPaidUsers = totalUsers * (vConv/100);
+        vTotalRev += vPaidUsers * plan.price;
+        vTotalCost += vPaidUsers * plan.usage * vUnitCost;
+      });
+
+      const freeUsersToCharge = isBaselineCostsForAll ? totalUsers : Math.max(0, totalUsers - (totalUsers * (plans.reduce((s, p) => s + (p.conversionRate || 0), 0) * (1 + v/100) / 100)));
+      vTotalCost += freeUsersToCharge * freeUsage * vUnitCost;
+      
+      const vProfit = vTotalRev - vTotalCost - (financials.expenses + (vTotalRev * commissionRate / 100));
       
       return { variation: v, profit: vProfit };
     });
     
     return results;
-  }, [isAdvancedMode, unitCost, plans, totalUsers, freeUsage, financials.expenses, commissionRate]);
+  }, [isAdvancedMode, unitCost, plans, totalUsers, freeUsage, financials.expenses, commissionRate, isBaselineCostsForAll]);
 
   const breakEven = useMemo(() => {
     if (mode === 'total' || totalUsers === 0) return null;
@@ -486,12 +501,12 @@ const App = () => {
 
             <div className="input-group">
               <label><Users size={14} /> Total Users</label>
-              <input type="number" value={totalUsers} onChange={handleTotalUsersChange} />
+              <input type="number" min="0" value={totalUsers} onChange={handleTotalUsersChange} />
             </div>
 
             <div className="input-group">
               <label><TrendingUp size={14} /> Unit Cost (₹)</label>
-              <input type="number" value={unitCost} onChange={(e) => setUnitCost(parseFloat(e.target.value) || 0)} step="0.1" />
+              <input type="number" min="0" value={unitCost} onChange={(e) => setUnitCost(Math.max(0, parseFloat(e.target.value) || 0))} step="0.1" />
             </div>
 
             {mode === 'paid' && (
@@ -546,19 +561,19 @@ const App = () => {
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                       <div>
                         <label style={{ fontSize: '0.7rem' }}>Price (₹)</label>
-                        <input type="number" value={plan.price || ''} onChange={(e) => handlePlanChange(plan.id, 'price', parseFloat(e.target.value) || 0)} />
+                        <input type="number" min="0" value={plan.price || ''} onChange={(e) => handlePlanChange(plan.id, 'price', e.target.value)} />
                       </div>
                       <div>
                         <label style={{ fontSize: '0.7rem' }}>Units</label>
-                        <input type="number" value={plan.usage || ''} onChange={(e) => handlePlanChange(plan.id, 'usage', parseFloat(e.target.value) || 0)} />
+                        <input type="number" min="0" value={plan.usage || ''} onChange={(e) => handlePlanChange(plan.id, 'usage', e.target.value)} />
                       </div>
                       <div>
                         <label style={{ fontSize: '0.7rem' }}>Conv %</label>
-                        <input type="number" value={plan.conversionRate || ''} onChange={(e) => handlePlanChange(plan.id, 'conversionRate', parseFloat(e.target.value) || 0)} step="0.1" />
+                        <input type="number" min="0" value={plan.conversionRate || ''} onChange={(e) => handlePlanChange(plan.id, 'conversionRate', e.target.value)} step="0.1" />
                       </div>
                       <div>
                         <label style={{ fontSize: '0.7rem' }}>Count</label>
-                        <input type="number" value={plan.paidUsers || ''} onChange={(e) => handlePlanChange(plan.id, 'paidUsers', parseInt(e.target.value) || 0)} />
+                        <input type="number" min="0" value={plan.paidUsers || ''} onChange={(e) => handlePlanChange(plan.id, 'paidUsers', e.target.value)} />
                       </div>
                     </div>
                   </div>
@@ -568,18 +583,18 @@ const App = () => {
 
             <div className="input-group">
               <label>Free Usage (units)</label>
-              <input type="number" value={freeUsage || ''} onChange={(e) => setFreeUsage(parseFloat(e.target.value) || 0)} />
+              <input type="number" min="0" value={freeUsage || ''} onChange={(e) => setFreeUsage(Math.max(0, parseFloat(e.target.value) || 0))} />
             </div>
 
             <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
               <label style={{ fontWeight: '700', color: 'white', marginBottom: '15px', display: 'block' }}>Fixed Expenses (Monthly)</label>
               <div className="input-group">
                 <label><Zap size={14} /> Marketing / Ads (₹)</label>
-                <input type="number" value={expenses.marketing || ''} onChange={(e) => handleExpenseChange('marketing', parseFloat(e.target.value) || 0)} />
+                <input type="number" min="0" value={expenses.marketing || ''} onChange={(e) => handleExpenseChange('marketing', parseFloat(e.target.value) || 0)} />
               </div>
               <div className="input-group">
                 <label><Settings size={14} /> Servers & Tools (₹)</label>
-                <input type="number" value={expenses.other || ''} onChange={(e) => handleExpenseChange('other', parseFloat(e.target.value) || 0)} />
+                <input type="number" min="0" value={expenses.other || ''} onChange={(e) => handleExpenseChange('other', parseFloat(e.target.value) || 0)} />
               </div>
             </div>
 
@@ -631,11 +646,11 @@ const App = () => {
                 <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
                   <div className="input-group">
                     <label>Monthly Churn Rate (%)</label>
-                    <input type="number" value={churnRate || ''} onChange={(e) => setChurnRate(parseFloat(e.target.value) || 0)} step="0.1" />
+                    <input type="number" min="0" value={churnRate || ''} onChange={(e) => setChurnRate(Math.max(0, parseFloat(e.target.value) || 0))} step="0.1" />
                   </div>
                   <div className="input-group">
                     <label>Marketing CAC (₹ / user)</label>
-                    <input type="number" value={cac || ''} onChange={(e) => setCac(parseFloat(e.target.value) || 0)} />
+                    <input type="number" min="0" value={cac || ''} onChange={(e) => setCac(Math.max(0, parseFloat(e.target.value) || 0))} />
                   </div>
                 </div>
               )}
@@ -662,6 +677,14 @@ const App = () => {
           </>
         ) : (
           <div className="simulator-controls" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+            <button 
+              onClick={() => setIsSimulatorMode(false)}
+              className="mode-btn"
+              style={{ padding: '8px 12px', fontSize: '0.8rem', background: 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '15px' }}
+            >
+              <ArrowLeft size={14} /> Back to Dashboard
+            </button>
+
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <label style={{ fontWeight: '800', color: 'white', margin: 0 }}>Simulation Controls</label>
               <button 
