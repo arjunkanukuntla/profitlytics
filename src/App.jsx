@@ -11,7 +11,9 @@ import {
   Settings,
   DollarSign,
   Zap,
-  Lightbulb
+  Lightbulb,
+  AlertTriangle,
+  ShieldAlert
 } from 'lucide-react';
 import {
   Chart as ChartJS,
@@ -768,102 +770,103 @@ const App = () => {
           </div>
         </div>
 
-        {/* Scenario Simulator Card (Always Visible) */}
-        <div className="card" style={{ background: 'linear-gradient(145deg, rgba(99, 102, 241, 0.05), rgba(16, 185, 129, 0.02))', border: '1px solid rgba(99, 102, 241, 0.2)', marginBottom: '1.5rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <TrendingUp size={20} color="#6366f1" />
-              <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>Scenario Simulator</h3>
-            </div>
-            <button 
-              onClick={() => { setSimPriceChange(0); setSimConvChange(0); setSimChurnChange(0); }}
-              style={{ background: 'rgba(255,255,255,0.05)', border: 'none', padding: '4px 12px', borderRadius: '4px', color: 'var(--text-secondary)', fontSize: '0.75rem', cursor: 'pointer' }}
-            >
-              Reset
-            </button>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', marginBottom: '1.5rem' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-              <div className="input-group">
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-                  <label style={{ fontSize: '0.75rem' }}>Price Hike / Discount</label>
-                  <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simPriceChange >= 0 ? '#10b981' : '#ef4444' }}>
-                    {simPriceChange > 0 ? '+' : ''}{simPriceChange}%
-                  </span>
-                </div>
-                <input 
-                  type="range" min="-50" max="100" step="5" 
-                  value={simPriceChange} 
-                  onChange={(e) => setSimPriceChange(parseInt(e.target.value))}
-                  style={{ width: '100%', height: '4px', accentColor: '#6366f1' }}
-                />
+        {isSimulatorMode && (
+          <div className="card" style={{ background: 'linear-gradient(145deg, rgba(99, 102, 241, 0.05), rgba(16, 185, 129, 0.02))', border: '1px solid rgba(99, 102, 241, 0.2)', marginBottom: '1.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <TrendingUp size={20} color="#6366f1" />
+                <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>Scenario Simulator</h3>
               </div>
-              <div className="input-group">
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-                  <label style={{ fontSize: '0.75rem' }}>Conversion Shift</label>
-                  <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simConvChange >= 0 ? '#10b981' : '#ef4444' }}>
-                    {simConvChange > 0 ? '+' : ''}{simConvChange}%
-                  </span>
-                </div>
-                <input 
-                  type="range" min="-50" max="50" step="5" 
-                  value={simConvChange} 
-                  onChange={(e) => setSimConvChange(parseInt(e.target.value))}
-                  style={{ width: '100%', height: '4px', accentColor: '#10b981' }}
-                />
-              </div>
-              <div className="input-group">
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-                  <label style={{ fontSize: '0.75rem' }}>Churn Rate Shift</label>
-                  <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simChurnChange <= 0 ? '#10b981' : '#ef4444' }}>
-                    {simChurnChange > 0 ? '+' : ''}{simChurnChange}%
-                  </span>
-                </div>
-                <input 
-                  type="range" min="-50" max="100" step="5" 
-                  value={simChurnChange} 
-                  onChange={(e) => setSimChurnChange(parseInt(e.target.value))}
-                  style={{ width: '100%', height: '4px', accentColor: '#f59e0b' }}
-                />
-              </div>
+              <button 
+                onClick={() => { setSimPriceChange(0); setSimConvChange(0); setSimChurnChange(0); }}
+                style={{ background: 'rgba(255,255,255,0.05)', border: 'none', padding: '4px 12px', borderRadius: '4px', color: 'var(--text-secondary)', fontSize: '0.75rem', cursor: 'pointer' }}
+              >
+                Reset
+              </button>
             </div>
 
-            <div className="card" style={{ background: 'rgba(0,0,0,0.2)', padding: '15px' }}>
-              <h4 style={{ margin: '0 0 10px 0', fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Projected Impact</h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                  <span color="var(--text-secondary)">Net Profit</span>
-                  <span style={{ color: projectedFinancials?.profit >= financials.profit ? '#10b981' : '#ef4444', fontWeight: '800' }}>
-                    ₹{Math.round(projectedFinancials?.profit || 0).toLocaleString()}
-                  </span>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                <div className="input-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                    <label style={{ fontSize: '0.75rem' }}>Price Hike / Discount</label>
+                    <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simPriceChange >= 0 ? '#10b981' : '#ef4444' }}>
+                      {simPriceChange > 0 ? '+' : ''}{simPriceChange}%
+                    </span>
+                  </div>
+                  <input 
+                    type="range" min="-50" max="100" step="5" 
+                    value={simPriceChange} 
+                    onChange={(e) => setSimPriceChange(parseInt(e.target.value))}
+                    style={{ width: '100%', height: '4px', accentColor: '#6366f1' }}
+                  />
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                  <span color="var(--text-secondary)">Monthly Revenue</span>
-                  <span style={{ color: 'white', fontWeight: '600' }}>
-                    ₹{Math.round(projectedFinancials?.revenue || 0).toLocaleString()}
-                  </span>
+                <div className="input-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                    <label style={{ fontSize: '0.75rem' }}>Conversion Shift</label>
+                    <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simConvChange >= 0 ? '#10b981' : '#ef4444' }}>
+                      {simConvChange > 0 ? '+' : ''}{simConvChange}%
+                    </span>
+                  </div>
+                  <input 
+                    type="range" min="-50" max="50" step="5" 
+                    value={simConvChange} 
+                    onChange={(e) => setSimConvChange(parseInt(e.target.value))}
+                    style={{ width: '100%', height: '4px', accentColor: '#10b981' }}
+                  />
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                  <span color="var(--text-secondary)">Customer LTV</span>
-                  <span style={{ color: (projectedFinancials?.ltv || 0) >= (insights.ltv || 0) ? '#10b981' : '#ef4444', fontWeight: '600' }}>
-                    ₹{Math.round(projectedFinancials?.ltv || 0).toLocaleString()}
-                  </span>
+                <div className="input-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                    <label style={{ fontSize: '0.75rem' }}>Churn Rate Shift</label>
+                    <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simChurnChange <= 0 ? '#10b981' : '#ef4444' }}>
+                      {simChurnChange > 0 ? '+' : ''}{simChurnChange}%
+                    </span>
+                  </div>
+                  <input 
+                    type="range" min="-50" max="100" step="5" 
+                    value={simChurnChange} 
+                    onChange={(e) => setSimChurnChange(parseInt(e.target.value))}
+                    style={{ width: '100%', height: '4px', accentColor: '#f59e0b' }}
+                  />
                 </div>
-                <div style={{ borderTop: '1px solid var(--glass-border)', marginTop: '5px', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit Delta</span>
-                  <span style={{ fontSize: '1rem', fontWeight: '900', color: (projectedFinancials?.deltaProfit || 0) >= 0 ? '#10b981' : '#ef4444' }}>
-                    {(projectedFinancials?.deltaProfit || 0) >= 0 ? '+' : ''}
-                    ₹{Math.round(projectedFinancials?.deltaProfit || 0).toLocaleString()}
-                  </span>
+              </div>
+
+              <div className="card" style={{ background: 'rgba(0,0,0,0.2)', padding: '15px' }}>
+                <h4 style={{ margin: '0 0 10px 0', fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Projected Impact</h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                    <span color="var(--text-secondary)">Net Profit</span>
+                    <span style={{ color: projectedFinancials?.profit >= financials.profit ? '#10b981' : '#ef4444', fontWeight: '800' }}>
+                      ₹{Math.round(projectedFinancials?.profit || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                    <span color="var(--text-secondary)">Monthly Revenue</span>
+                    <span style={{ color: 'white', fontWeight: '600' }}>
+                      ₹{Math.round(projectedFinancials?.revenue || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                    <span color="var(--text-secondary)">Customer LTV</span>
+                    <span style={{ color: (projectedFinancials?.ltv || 0) >= (insights.ltv || 0) ? '#10b981' : '#ef4444', fontWeight: '600' }}>
+                      ₹{Math.round(projectedFinancials?.ltv || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div style={{ borderTop: '1px solid var(--glass-border)', marginTop: '5px', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit Delta</span>
+                    <span style={{ fontSize: '1rem', fontWeight: '900', color: (projectedFinancials?.deltaProfit || 0) >= 0 ? '#10b981' : '#ef4444' }}>
+                      {(projectedFinancials?.deltaProfit || 0) >= 0 ? '+' : ''}
+                      ₹{Math.round(projectedFinancials?.deltaProfit || 0).toLocaleString()}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
+            <p style={{ margin: 0, fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic', opacity: isSimulatorMode ? 1 : 0.6 }}>
+              *Calculations based on weighted average. Enable "Scenario Workshop" in the sidebar for full comparative analysis.
+            </p>
           </div>
-          <p style={{ margin: 0, fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic', opacity: isSimulatorMode ? 1 : 0.6 }}>
-            *Calculations based on weighted average. Enable "Scenario Workshop" in the sidebar for full comparative analysis.
-          </p>
-        </div>
+        )}
 
         {mode === 'paid' && breakEven && (
           <div className="card" style={{ borderLeft: '4px solid #6366f1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
