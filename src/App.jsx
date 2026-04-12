@@ -14,7 +14,9 @@ import {
   Lightbulb,
   AlertTriangle,
   ShieldAlert,
-  ArrowLeft
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import {
   Chart as ChartJS,
@@ -94,6 +96,7 @@ const App = () => {
   const [isCustomCommission, setIsCustomCommission] = useState(false);
   const [isEditingCustom, setIsEditingCustom] = useState(false);
   const [freeUsage, setFreeUsage] = useState(1);
+  const [showBreakdown, setShowBreakdown] = useState(false);
   
   // Scenario Simulator States
   const [isSimulatorMode, setIsSimulatorMode] = useState(false);
@@ -226,10 +229,24 @@ const App = () => {
     let totalRevenue = 0;
     let totalPaidUsageCost = 0;
     let totalPaidUsersCount = 0;
+    const planBreakdowns = [];
 
     plans.forEach(plan => {
-      totalRevenue += plan.paidUsers * plan.price;
-      totalPaidUsageCost += plan.paidUsers * plan.usage * unitCost;
+      const pRev = plan.paidUsers * plan.price;
+      const pUsageCost = plan.paidUsers * plan.usage * unitCost;
+      const pComm = pRev * (commissionRate / 100);
+      
+      planBreakdowns.push({
+        id: plan.id,
+        name: plan.name,
+        users: plan.paidUsers,
+        revenue: pRev,
+        cost: pUsageCost + pComm,
+        profit: pRev - (pUsageCost + pComm)
+      });
+
+      totalRevenue += pRev;
+      totalPaidUsageCost += pUsageCost;
       totalPaidUsersCount += plan.paidUsers;
     });
 
@@ -254,7 +271,10 @@ const App = () => {
       margin,
       commission,
       freeUsers: Math.max(0, totalUsers - totalPaidUsersCount),
-      totalPaidUsers: totalPaidUsersCount
+      totalPaidUsers: totalPaidUsersCount,
+      planBreakdowns,
+      freeCost: freeUsageCost,
+      freeUsersToCharge
     };
   }, [mode, unitCost, totalUsers, commissionRate, freeUsage, plans, expenses, isBaselineCostsForAll]);
 
@@ -386,13 +406,29 @@ const App = () => {
     const ltvCacRatio = cac > 0 ? ltv / cac : 0;
     const paybackPeriod = unitMarginValue > 0 ? cac / unitMarginValue : Infinity;
 
-    if (unitMarginValue < avgPrice * 0.25) {
-      tips.push({
-        type: 'warning',
-        priority: 'Medium',
-        text: "RECOMMENDATION: Increase Subscription Prices",
-        advice: "Your current profit per paid user is too thin relative to their usage costs. Consider raising prices by 20-30%."
-      });
+    const weakPlans = plans.filter(p => {
+      const pRev = p.price;
+      const pMargin = pRev * (1 - commissionRate / 100) - (p.usage * unitCost);
+      return pMargin < pRev * 0.25;
+    });
+
+    if (weakPlans.length > 0) {
+      if (weakPlans.length === plans.length) {
+        tips.push({
+          type: 'warning',
+          priority: 'Medium',
+          text: "RECOMMENDATION: Increase Subscription Prices Overall",
+          advice: "Your profit per paid user across all plans is too thin (< 25%). Consider raising prices globally by 20-30%."
+        });
+      } else {
+        const weakNames = weakPlans.map(p => p.name).join(', ');
+        tips.push({
+          type: 'warning',
+          priority: 'Medium',
+          text: `RECOMMENDATION: Fix Margin for ${weakNames}`,
+          advice: `The profit margin for ${weakNames} is too thin (< 25%). Consider raising the price or reducing usage limits for these specific plans to improve unit economics.`
+        });
+      }
     }
 
     return { tips, ltv, ltvCacRatio, paybackPeriod };
@@ -496,7 +532,7 @@ const App = () => {
           <>
             <div className="mode-toggle">
               <button className={`mode-btn ${mode === 'total' ? 'active' : ''}`} onClick={() => setMode('total')}>Total Cost</button>
-              <button className={`mode-btn ${mode === 'paid' ? 'active' : ''}`} onClick={() => setMode('paid')}>Free vs Paid</button>
+              <button className={`mode-btn ${mode === 'paid' ? 'active' : ''}`} onClick={() => setMode('paid')}>Separately</button>
             </div>
 
             <div className="input-group">
@@ -792,6 +828,64 @@ const App = () => {
             <Bar data={chartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
           </div>
         </div>
+
+        {mode === 'paid' && (
+          <div className="card" style={{ marginBottom: '1.5rem', cursor: 'pointer' }} onClick={() => setShowBreakdown(!showBreakdown)}>
+            <div className="stat-label" style={{ marginBottom: showBreakdown ? '1rem' : '0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Calculator size={16} /> Revenue & Cost Separately (Breakdown)
+              </div>
+              <div style={{ color: 'var(--text-secondary)' }}>
+                {showBreakdown ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </div>
+            </div>
+            {showBreakdown && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} onClick={(e) => e.stopPropagation()}>
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', background: 'rgba(255,255,255,0.02)', padding: '10px 15px', borderRadius: '8px', border: '1px solid var(--glass-border)', fontSize: '0.85rem' }}>
+                <div>
+                  <div style={{ fontWeight: '700', color: 'white' }}>Free Users</div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{financials.freeUsersToCharge?.toLocaleString()} users counted</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Revenue</div>
+                  <div style={{ fontWeight: '600', color: 'white' }}>₹0</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Cost</div>
+                  <div style={{ fontWeight: '600', color: '#ef4444' }}>₹{Math.round(financials.freeCost || 0).toLocaleString()}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit</div>
+                  <div style={{ fontWeight: '600', color: '#ef4444' }}>-₹{Math.round(financials.freeCost || 0).toLocaleString()}</div>
+                </div>
+              </div>
+              
+              {financials.planBreakdowns?.map(plan => (
+                <div key={plan.id} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', background: 'rgba(255,255,255,0.02)', padding: '10px 15px', borderRadius: '8px', border: '1px solid var(--glass-border)', fontSize: '0.85rem' }}>
+                  <div>
+                    <div style={{ fontWeight: '700', color: 'white' }}>{plan.name}</div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{plan.users.toLocaleString()} users active</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Revenue</div>
+                    <div style={{ fontWeight: '600', color: '#10b981' }}>₹{Math.round(plan.revenue).toLocaleString()}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Cost (Op + Comm)</div>
+                    <div style={{ fontWeight: '600', color: '#ef4444' }}>₹{Math.round(plan.cost).toLocaleString()}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit</div>
+                    <div style={{ fontWeight: '600', color: plan.profit >= 0 ? '#10b981' : '#ef4444' }}>
+                      {plan.profit >= 0 ? '+' : ''}₹{Math.round(plan.profit).toLocaleString()}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            )}
+          </div>
+        )}
 
         {isSimulatorMode && (
           <div className="card" style={{ background: 'linear-gradient(145deg, rgba(99, 102, 241, 0.05), rgba(16, 185, 129, 0.02))', border: '1px solid rgba(99, 102, 241, 0.2)', marginBottom: '1.5rem' }}>
