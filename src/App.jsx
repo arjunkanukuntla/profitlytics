@@ -211,11 +211,12 @@ const App = () => {
   const financials = useMemo(() => {
     if (mode === 'total') {
       const totalExpenses = expenses.marketing + expenses.other;
-      const totalCost = (totalUsers * unitCost) + (totalUsers * freeUsage * unitCost) + totalExpenses;
+      const opCost = totalUsers * freeUsage * unitCost;
+      const totalCost = opCost + totalExpenses;
       return { 
         revenue: 0, 
         netRevenue: 0,
-        opCost: (totalUsers * unitCost) + (totalUsers * freeUsage * unitCost), 
+        opCost: opCost, 
         expenses: totalExpenses,
         totalCost, 
         profit: -totalCost,
