@@ -274,7 +274,8 @@ const App = () => {
       totalPaidUsers: totalPaidUsersCount,
       planBreakdowns,
       freeCost: freeUsageCost,
-      freeUsersToCharge
+      freeUsersToCharge,
+      serverCost: totalPaidUsageCost + freeUsageCost
     };
   }, [mode, unitCost, totalUsers, commissionRate, freeUsage, plans, expenses, isBaselineCostsForAll]);
 
@@ -882,6 +883,30 @@ const App = () => {
                   </div>
                 </div>
               ))}
+
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', background: 'rgba(99, 102, 241, 0.1)', padding: '12px 15px', borderRadius: '8px', border: '1px solid rgba(99, 102, 241, 0.3)', fontSize: '0.85rem', marginTop: '5px' }}>
+                <div>
+                  <div style={{ fontWeight: '800', color: 'white', textTransform: 'uppercase', letterSpacing: '1px' }}>Final Totals</div>
+                  <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>Aggregated separate metrics</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Tot. Revenue</div>
+                  <div style={{ fontWeight: '800', color: '#10b981' }}>₹{Math.round(financials.revenue).toLocaleString()}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Fees & Op Cost</div>
+                  <div style={{ fontWeight: '700', color: '#ef4444', fontSize: '0.75rem' }}>
+                    Fees: ₹{Math.round(financials.commission).toLocaleString()}<br/>
+                    Ops: ₹{Math.round(financials.serverCost).toLocaleString()}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Net Profit</div>
+                  <div style={{ fontWeight: '900', color: financials.profit >= 0 ? '#10b981' : '#ef4444', fontSize: '1.1rem' }}>
+                    {financials.profit >= 0 ? '+' : ''}₹{Math.round(financials.profit).toLocaleString()}
+                  </div>
+                </div>
+              </div>
             </div>
             )}
           </div>
