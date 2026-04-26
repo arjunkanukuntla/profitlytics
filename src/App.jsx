@@ -694,6 +694,7 @@ const App = () => {
                     setCommissionRate(rate);
                     if (rate === 15) setCommissionName('PlayStore');
                     if (rate === 30) setCommissionName('AppStore');
+                    if (rate === 2.9) setCommissionName('Stripe');
                     if (rate === 2) setCommissionName('Razorpay');
                     if (rate === 0) setCommissionName('None');
                   }
@@ -701,6 +702,7 @@ const App = () => {
               >
                 <option value="15">PlayStore (15%)</option>
                 <option value="30">AppStore (30%)</option>
+                <option value="2.9">Stripe (2.9%)</option>
                 <option value="2">Razorpay (2%)</option>
                 <option value="0">None (0%)</option>
                 <option value="custom">Custom...</option>
