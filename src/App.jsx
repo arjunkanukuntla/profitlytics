@@ -103,14 +103,14 @@ const CURRENCIES = [
 
 const EXCHANGE_RATES = {
   USD: 1,
-  INR: 83.5,
-  EUR: 0.92,
-  GBP: 0.79,
-  AUD: 1.53,
-  CAD: 1.37,
-  JPY: 155.2,
-  CNY: 7.24,
-  SGD: 1.36,
+  INR: 94.25,
+  EUR: 0.95,
+  GBP: 0.82,
+  AUD: 1.60,
+  CAD: 1.45,
+  JPY: 160.0,
+  CNY: 7.5,
+  SGD: 1.40,
   AED: 3.67
 };
 
