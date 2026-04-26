@@ -35,7 +35,7 @@ const AdvancedApp = ({ onBack }) => {
   const activeCalc = calculateEconomics(activeScenario);
 
   return (
-    <div className="dashboard simulator-active">
+    <div className="dashboard">
       <Sidebar 
         scenarios={scenarios}
         activeId={activeId}
