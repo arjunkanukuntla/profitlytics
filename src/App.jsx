@@ -806,18 +806,7 @@ const App = () => {
 
       {/* Main Content */}
       <main className="main-content">
-        <div style={{ marginBottom: '20px', padding: '15px', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-          <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '8px', display: 'block', fontWeight: '600' }}>Currency Selector</label>
-          <select 
-            value={currency.code}
-            onChange={(e) => setCurrency(CURRENCIES.find(c => c.code === e.target.value) || CURRENCIES[0])}
-            style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', outline: 'none', cursor: 'pointer' }}
-          >
-            {CURRENCIES.map(c => (
-              <option key={c.code} value={c.code} style={{ background: '#1e1e2d', color: 'white' }}>{c.label} ({c.symbol})</option>
-            ))}
-          </select>
-        </div>
+
 
         {!isSimulatorMode ? (
           <>
