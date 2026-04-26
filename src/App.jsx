@@ -117,6 +117,7 @@ const EXCHANGE_RATES = {
 const App = () => {
   const [currency, setCurrency] = useState(CURRENCIES[0]);
   const [targetCurrency, setTargetCurrency] = useState(CURRENCIES.find(c => c.code === "USD") || CURRENCIES[0]);
+
   const [mode, setMode] = useState('paid'); // 'total' or 'paid'
   const [unitCost, setUnitCost] = useState(2.5);
   const [totalUsers, setTotalUsers] = useState(1000);
@@ -1165,8 +1166,53 @@ const App = () => {
               ))}
             </div>
           </div>
-            )}
-          </>
+        )}
+
+          {/* Quick Currency Converter */}
+          <div className="card" style={{ marginTop: '1.5rem', background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.05), rgba(99, 102, 241, 0.05))', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <DollarSign size={20} color="#10b981" />
+                <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>Quick Currency Conversion</h3>
+              </div>
+              <select 
+                value={targetCurrency.code}
+                onChange={(e) => setTargetCurrency(CURRENCIES.find(c => c.code === e.target.value) || CURRENCIES[0])}
+                style={{ padding: '6px 12px', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid var(--glass-border)', color: 'white', outline: 'none' }}
+              >
+                {CURRENCIES.map(c => (
+                  <option key={c.code} value={c.code} style={{ background: '#1e1e2d', color: 'white' }}>{c.code} ({c.symbol})</option>
+                ))}
+              </select>
+            </div>
+            
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
+              <div style={{ padding: '10px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>GROSS REVENUE</div>
+                <div style={{ fontWeight: '700', color: 'white' }}>{targetCurrency.symbol}{((financials.revenue / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+              </div>
+              <div style={{ padding: '10px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>COMMISSION</div>
+                <div style={{ fontWeight: '700', color: '#ef4444' }}>{targetCurrency.symbol}{((financials.commission / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+              </div>
+              <div style={{ padding: '10px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>GROSS PROFIT (NET REV)</div>
+                <div style={{ fontWeight: '700', color: '#10b981' }}>{targetCurrency.symbol}{((financials.netRevenue / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+              </div>
+              <div style={{ padding: '10px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>TOTAL COST</div>
+                <div style={{ fontWeight: '700', color: '#ef4444' }}>{targetCurrency.symbol}{((financials.totalCost / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+              </div>
+              <div style={{ padding: '10px', background: 'rgba(16, 185, 129, 0.1)', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>NET PROFIT</div>
+                <div style={{ fontWeight: '900', color: financials.profit >= 0 ? '#10b981' : '#ef4444' }}>{targetCurrency.symbol}{((financials.profit / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+              </div>
+            </div>
+            <p style={{ margin: '10px 0 0 0', fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic', textAlign: 'right' }}>
+              *Converted from {currency.code} to {targetCurrency.code} using standard static rates.
+            </p>
+          </div>
+        </>
         ) : (
           <div style={{ display: 'contents' }}>
             {/* Baseline Column */}
