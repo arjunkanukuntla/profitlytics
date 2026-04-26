@@ -100,8 +100,23 @@ const CURRENCIES = [
   { code: 'AED', symbol: 'د.إ', label: 'UAE Dirham' }
 ];
 
+
+const EXCHANGE_RATES = {
+  USD: 1,
+  INR: 83.5,
+  EUR: 0.92,
+  GBP: 0.79,
+  AUD: 1.53,
+  CAD: 1.37,
+  JPY: 155.2,
+  CNY: 7.24,
+  SGD: 1.36,
+  AED: 3.67
+};
+
 const App = () => {
   const [currency, setCurrency] = useState(CURRENCIES[0]);
+  const [targetCurrency, setTargetCurrency] = useState(CURRENCIES.find(c => c.code === "USD") || CURRENCIES[0]);
   const [mode, setMode] = useState('paid'); // 'total' or 'paid'
   const [unitCost, setUnitCost] = useState(2.5);
   const [totalUsers, setTotalUsers] = useState(1000);
@@ -1188,10 +1203,10 @@ const App = () => {
               <div className="card stat-card" style={{ background: 'rgba(99, 102, 241, 0.05)', borderLeft: '4px solid var(--accent-color)' }}>
                 <span className="stat-label">Projected Profit</span>
                 <span className={`stat-value ${projectedFinancials.profit >= 0 ? 'text-success' : 'text-error'}`} style={{ fontSize: '1.8rem' }}>
-                  ₹{Math.round(projectedFinancials.profit).toLocaleString()}
+                  {currency.symbol}{Math.round(projectedFinancials.profit).toLocaleString()}
                 </span>
                 <div style={{ fontSize: '0.8rem', fontWeight: '700', color: projectedFinancials.deltaProfit >= 0 ? 'var(--success-color)' : 'var(--error-color)', marginTop: '5px' }}>
-                  {projectedFinancials.deltaProfit >= 0 ? '▲' : '▼'} ₹{Math.abs(Math.round(projectedFinancials.deltaProfit)).toLocaleString()} change
+                  {projectedFinancials.deltaProfit >= 0 ? '▲' : '▼'} {currency.symbol}{Math.abs(Math.round(projectedFinancials.deltaProfit)).toLocaleString()} change
                 </div>
               </div>
 
