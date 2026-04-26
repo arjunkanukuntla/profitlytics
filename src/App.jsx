@@ -88,10 +88,16 @@ ChartJS.register(
 );
 
 const CURRENCIES = [
-  { code: 'INR', symbol: '₹', label: 'Rupees' },
+  { code: 'INR', symbol: '₹', label: 'Indian Rupees' },
   { code: 'USD', symbol: '$', label: 'US Dollars' },
   { code: 'EUR', symbol: '€', label: 'Euros' },
-  { code: 'GBP', symbol: '£', label: 'British Pounds' }
+  { code: 'GBP', symbol: '£', label: 'British Pounds' },
+  { code: 'AUD', symbol: 'A$', label: 'Australian Dollars' },
+  { code: 'CAD', symbol: 'C$', label: 'Canadian Dollars' },
+  { code: 'JPY', symbol: '¥', label: 'Japanese Yen' },
+  { code: 'CNY', symbol: '¥', label: 'Chinese Yuan' },
+  { code: 'SGD', symbol: 'S$', label: 'Singapore Dollars' },
+  { code: 'AED', symbol: 'د.إ', label: 'UAE Dirham' }
 ];
 
 const App = () => {
