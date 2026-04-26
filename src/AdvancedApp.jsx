@@ -10,9 +10,9 @@ import { calculateEconomics } from './utils/calculations';
 
 const CURRENCIES = [
   { code: 'USD', symbol: '$' },
-  { code: 'INR', symbol: 'Γé╣' },
-  { code: 'EUR', symbol: 'Γé¼' },
-  { code: 'GBP', symbol: '┬ú' },
+  { code: 'INR', symbol: '₹' },
+  { code: 'EUR', symbol: '€' },
+  { code: 'GBP', symbol: '£' },
 ];
 
 const AdvancedApp = ({ onBack }) => {

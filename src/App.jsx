@@ -554,15 +554,15 @@ const App = () => {
   };
 
   return (
-    {isAdvancedMode ? (
+    isAdvancedMode ? (
       <AdvancedApp onBack={() => setIsAdvancedMode(false)} />
     ) : (
       <div className={`dashboard ${isSimulatorMode ? 'simulator-active' : ''}`}>
-        <aside className="card inputs-sidebar" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
-            <Calculator className="text-secondary" size={24} />
-            <h1 style={{ margin: 0, fontSize: '1.2rem' }}>Profitlytics</h1>
-          </div>
+      <aside className="card inputs-sidebar" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
+          <Calculator className="text-secondary" size={24} />
+          <h1 style={{ margin: 0, fontSize: '1.2rem' }}>Profitlytics</h1>
+        </div>
 
         <div style={{ marginBottom: '20px', padding: '15px', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
           <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '8px', display: 'block', fontWeight: '600' }}>Currency Selector</label>
@@ -827,70 +827,482 @@ const App = () => {
       </aside>
 
       {/* Main Content */}
-      <main className="main-content" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        {isAdvancedMode ? (
-          <AdvancedApp financials={financials} insights={insights} />
-        ) : (
-          !isSimulatorMode ? (
-            <>
-              {/* Top Cards */}
-              <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
-                <div className="card stat-card">
-                  <span className="stat-label">GROSS REVENUE</span>
-                  <span className="stat-value">{currency.symbol}{financials.revenue.toLocaleString()}</span>
+      <main className="main-content">
+
+
+        {!isSimulatorMode ? (
+          <>
+            {/* Top Cards */}
+        <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
+          <div className="card stat-card">
+            <span className="stat-label">GROSS REVENUE</span>
+            <span className="stat-value">{currency.symbol}{financials.revenue.toLocaleString()}</span>
+          </div>
+          <div className="card stat-card">
+            <span className="stat-label">NET REVENUE</span>
+            <span className="stat-value text-secondary">{currency.symbol}{financials.netRevenue.toLocaleString()}</span>
+          </div>
+          <div className="card stat-card">
+            <span className="stat-label">TOTAL BURN (OP + FIX)</span>
+            <span className="stat-value">{currency.symbol}{financials.totalCost.toLocaleString()}</span>
+          </div>
+          <div className="card stat-card">
+            <span className="stat-label">NET PROFIT</span>
+            <span className={`stat-value ${
+              financials.profit > 0 ? 'text-success' : 
+              financials.profit < 0 ? 'text-error' : 
+              'text-warning'
+            }`}>
+              {currency.symbol}{financials.profit.toLocaleString()}
+            </span>
+          </div>
+          <div className="card stat-card">
+            <span className="stat-label">NET MARGIN (%)</span>
+            <span className={`stat-value ${
+              financials.margin > 15 ? 'text-success' : 
+              financials.margin >= 0 ? 'text-warning' : 
+              'text-error'
+            }`}>
+              {financials.margin.toFixed(2)}%
+            </span>
+          </div>
+        </div>
+
+        <div className="card chart-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+            <div className="stat-label"><BarChart3 size={16} /> Financial Breakdown</div>
+            {mode === 'paid' && breakEven && !breakEven.unreachable && (
+              <div className="strategy-title" style={{ margin: 0, fontSize: '0.8rem', color: '#6366f1' }}>
+                <Target size={14} /> Break-even: {breakEven.conversion}% total conversion
+              </div>
+            )}
+          </div>
+          <div className="chart-container">
+            <Bar data={chartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
+          </div>
+        </div>
+
+        {mode === 'paid' && (
+          <div className="card" style={{ marginBottom: '1.5rem', cursor: 'pointer' }} onClick={() => setShowBreakdown(!showBreakdown)}>
+            <div className="stat-label" style={{ marginBottom: showBreakdown ? '1rem' : '0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Calculator size={16} /> Revenue & Cost Separately (Breakdown)
+              </div>
+              <div style={{ color: 'var(--text-secondary)' }}>
+                {showBreakdown ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </div>
+            </div>
+            {showBreakdown && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} onClick={(e) => e.stopPropagation()}>
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', background: 'rgba(255,255,255,0.02)', padding: '10px 15px', borderRadius: '8px', border: '1px solid var(--glass-border)', fontSize: '0.85rem' }}>
+                <div>
+                  <div style={{ fontWeight: '700', color: 'white' }}>Free Users</div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{financials.freeUsersToCharge?.toLocaleString()} users counted</div>
                 </div>
-                <div className="card stat-card">
-                  <span className="stat-label">NET REVENUE</span>
-                  <span className="stat-value text-secondary">{currency.symbol}{financials.netRevenue.toLocaleString()}</span>
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Revenue</div>
+                  <div style={{ fontWeight: '600', color: 'white' }}>{currency.symbol}0</div>
                 </div>
-                <div className="card stat-card">
-                  <span className="stat-label">TOTAL BURN (OP + FIX)</span>
-                  <span className="stat-value">{currency.symbol}{financials.totalCost.toLocaleString()}</span>
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Cost</div>
+                  <div style={{ fontWeight: '600', color: '#ef4444' }}>{currency.symbol}{Math.round(financials.freeCost || 0).toLocaleString()}</div>
                 </div>
-                <div className="card stat-card">
-                  <span className="stat-label">NET PROFIT</span>
-                  <span className={`stat-value ${
-                    financials.profit > 0 ? 'text-success' : 
-                    financials.profit < 0 ? 'text-error' : 
-                    'text-warning'
-                  }`}>
-                    {currency.symbol}{financials.profit.toLocaleString()}
-                  </span>
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit</div>
+                  <div style={{ fontWeight: '600', color: '#ef4444' }}>-{currency.symbol}{Math.round(financials.freeCost || 0).toLocaleString()}</div>
                 </div>
-                <div className="card stat-card">
-                  <span className="stat-label">NET MARGIN (%)</span>
-                  <span className={`stat-value ${
-                    financials.margin > 15 ? 'text-success' : 
-                    financials.margin >= 0 ? 'text-warning' : 
-                    'text-error'
-                  }`}>
-                    {financials.margin.toFixed(2)}%
-                  </span>
+              </div>
+              
+              {financials.planBreakdowns?.map(plan => (
+                <div key={plan.id} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', background: 'rgba(255,255,255,0.02)', padding: '10px 15px', borderRadius: '8px', border: '1px solid var(--glass-border)', fontSize: '0.85rem' }}>
+                  <div>
+                    <div style={{ fontWeight: '700', color: 'white' }}>{plan.name}</div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{plan.users.toLocaleString()} users active</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Revenue</div>
+                    <div style={{ fontWeight: '600', color: '#10b981' }}>{currency.symbol}{Math.round(plan.revenue).toLocaleString()}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Cost (Op + Comm)</div>
+                    <div style={{ fontWeight: '600', color: '#ef4444' }}>{currency.symbol}{Math.round(plan.cost).toLocaleString()}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit</div>
+                    <div style={{ fontWeight: '600', color: plan.profit >= 0 ? '#10b981' : '#ef4444' }}>
+                      {plan.profit >= 0 ? '+' : ''}{currency.symbol}{Math.round(plan.profit).toLocaleString()}
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', background: 'rgba(99, 102, 241, 0.1)', padding: '12px 15px', borderRadius: '8px', border: '1px solid rgba(99, 102, 241, 0.3)', fontSize: '0.85rem', marginTop: '5px' }}>
+                <div>
+                  <div style={{ fontWeight: '800', color: 'white', textTransform: 'uppercase', letterSpacing: '1px' }}>Final Totals</div>
+                  <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>Aggregated separate metrics</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Tot. Revenue</div>
+                  <div style={{ fontWeight: '800', color: '#10b981' }}>{currency.symbol}{Math.round(financials.revenue).toLocaleString()}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Fees & Op Cost</div>
+                  <div style={{ fontWeight: '700', color: '#ef4444', fontSize: '0.75rem' }}>
+                    Fees: {currency.symbol}{Math.round(financials.commission).toLocaleString()}<br/>
+                    Ops: {currency.symbol}{Math.round(financials.serverCost).toLocaleString()}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Net Profit</div>
+                  <div style={{ fontWeight: '900', color: financials.profit >= 0 ? '#10b981' : '#ef4444', fontSize: '1.1rem' }}>
+                    {financials.profit >= 0 ? '+' : ''}{currency.symbol}{Math.round(financials.profit).toLocaleString()}
+                  </div>
+                </div>
+              </div>
+            </div>
+            )}
+          </div>
+        )}
+
+        {isSimulatorMode && (
+          <div className="card" style={{ background: 'linear-gradient(145deg, rgba(99, 102, 241, 0.05), rgba(16, 185, 129, 0.02))', border: '1px solid rgba(99, 102, 241, 0.2)', marginBottom: '1.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <TrendingUp size={20} color="#6366f1" />
+                <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>Scenario Simulator</h3>
+              </div>
+              <button 
+                onClick={() => { setSimPriceChange(0); setSimConvChange(0); setSimChurnChange(0); }}
+                style={{ background: 'rgba(255,255,255,0.05)', border: 'none', padding: '4px 12px', borderRadius: '4px', color: 'var(--text-secondary)', fontSize: '0.75rem', cursor: 'pointer' }}
+              >
+                Reset
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                <div className="input-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                    <label style={{ fontSize: '0.75rem' }}>Price Hike / Discount</label>
+                    <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simPriceChange >= 0 ? '#10b981' : '#ef4444' }}>
+                      {simPriceChange > 0 ? '+' : ''}{simPriceChange}%
+                    </span>
+                  </div>
+                  <input 
+                    type="range" min="-50" max="100" step="5" 
+                    value={simPriceChange} 
+                    onChange={(e) => setSimPriceChange(parseInt(e.target.value))}
+                    style={{ width: '100%', height: '4px', accentColor: '#6366f1' }}
+                  />
+                </div>
+                <div className="input-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                    <label style={{ fontSize: '0.75rem' }}>Conversion Shift</label>
+                    <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simConvChange >= 0 ? '#10b981' : '#ef4444' }}>
+                      {simConvChange > 0 ? '+' : ''}{simConvChange}%
+                    </span>
+                  </div>
+                  <input 
+                    type="range" min="-50" max="50" step="5" 
+                    value={simConvChange} 
+                    onChange={(e) => setSimConvChange(parseInt(e.target.value))}
+                    style={{ width: '100%', height: '4px', accentColor: '#10b981' }}
+                  />
+                </div>
+                <div className="input-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                    <label style={{ fontSize: '0.75rem' }}>Churn Rate Shift</label>
+                    <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simChurnChange <= 0 ? '#10b981' : '#ef4444' }}>
+                      {simChurnChange > 0 ? '+' : ''}{simChurnChange}%
+                    </span>
+                  </div>
+                  <input 
+                    type="range" min="-50" max="100" step="5" 
+                    value={simChurnChange} 
+                    onChange={(e) => setSimChurnChange(parseInt(e.target.value))}
+                    style={{ width: '100%', height: '4px', accentColor: '#f59e0b' }}
+                  />
                 </div>
               </div>
 
-              <div className="card chart-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                  <div className="stat-label"><BarChart3 size={16} /> Financial Breakdown</div>
-                  {mode === 'paid' && breakEven && !breakEven.unreachable && (
-                    <div className="strategy-title" style={{ margin: 0, fontSize: '0.8rem', color: '#6366f1' }}>
-                      <Target size={14} /> Break-even: {breakEven.conversion}% total conversion
+              <div className="card" style={{ background: 'rgba(0,0,0,0.2)', padding: '15px' }}>
+                <h4 style={{ margin: '0 0 10px 0', fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Projected Impact</h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                    <span color="var(--text-secondary)">Net Profit</span>
+                    <span style={{ color: projectedFinancials?.profit >= financials.profit ? '#10b981' : '#ef4444', fontWeight: '800' }}>
+                      {currency.symbol}{Math.round(projectedFinancials?.profit || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                    <span color="var(--text-secondary)">Monthly Revenue</span>
+                    <span style={{ color: 'white', fontWeight: '600' }}>
+                      {currency.symbol}{Math.round(projectedFinancials?.revenue || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                    <span color="var(--text-secondary)">Customer LTV</span>
+                    <span style={{ color: (projectedFinancials?.ltv || 0) >= (insights.ltv || 0) ? '#10b981' : '#ef4444', fontWeight: '600' }}>
+                      {currency.symbol}{Math.round(projectedFinancials?.ltv || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div style={{ borderTop: '1px solid var(--glass-border)', marginTop: '5px', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit Delta</span>
+                    <span style={{ fontSize: '1rem', fontWeight: '900', color: (projectedFinancials?.deltaProfit || 0) >= 0 ? '#10b981' : '#ef4444' }}>
+                      {(projectedFinancials?.deltaProfit || 0) >= 0 ? '+' : ''}
+                      {currency.symbol}{Math.round(projectedFinancials?.deltaProfit || 0).toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p style={{ margin: 0, fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic', opacity: isSimulatorMode ? 1 : 0.6 }}>
+              *Calculations based on weighted average. Enable "Scenario Workshop" in the sidebar for full comparative analysis.
+            </p>
+          </div>
+        )}
+
+        {mode === 'paid' && breakEven && (
+          <div className="card" style={{ borderLeft: '4px solid #6366f1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
+            <div>
+              <div className="strategy-title" style={{ marginBottom: '4px' }}><Target size={18} color="#6366f1" /> Break-even Analysis</div>
+              <div className="strategy-text">
+                {breakEven.unreachable ? (
+                  "Your current pricing/cost structure cannot reach break-even. Contribution margin is negative."
+                ) : (
+                  <>To cover all fixed expenses ({currency.symbol}{financials.expenses.toLocaleString()}) and operational costs, you need a total of <strong>{breakEven.users.toLocaleString()} users</strong> at your current conversion mix.</>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="card strategy-card" style={{ borderLeftColor: financials.profit >= 0 ? '#10b981' : '#ef4444', marginBottom: '1.5rem' }}>
+          <div className="strategy-title">
+            <DollarSign size={20} color={financials.profit >= 0 ? '#10b981' : '#ef4444'} /> 
+            {financials.profit >= 0 ? "Profitable Strategy" : "Burndown Warning"}
+          </div>
+          <div className="strategy-text">
+            {financials.profit >= 0 
+              ? `You are currently generating ₹${financials.profit.toLocaleString()} in net profit after all expenses.`
+              : `Your current configuration results in a monthly loss of ₹${Math.abs(financials.profit).toLocaleString()}.`
+            }
+          </div>
+          <div style={{ marginTop: '10px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            Breakdown: Revenue ({currency.symbol}{financials.revenue.toLocaleString()}) - Op Costs (₹{financials.opCost.toLocaleString()}) - Fixed Expenses (₹{financials.expenses.toLocaleString()})
+          </div>
+        </div>
+
+        {/* Advanced Section: Unit Economics & Sensitivity */}
+        {isAdvancedMode && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', marginBottom: '1.5rem' }}>
+            <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+              <div className="card stat-card" style={{ padding: '1rem', borderTop: '2px solid var(--accent-color)' }}>
+                <span className="stat-label">LIFETIME VALUE (LTV)</span>
+                <span className="stat-value text-success">{currency.symbol}{insights.ltv.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+              </div>
+              <div className="card stat-card" style={{ padding: '1rem', borderTop: '2px solid var(--accent-color)' }}>
+                <span className="stat-label">LTV / CAC RATIO</span>
+                <span className={`stat-value ${insights.ltvCacRatio > 3 ? 'text-success' : 'text-warning'}`}>
+                  {insights.ltvCacRatio.toFixed(2)}x
+                </span>
+              </div>
+              <div className="card stat-card" style={{ padding: '1rem', borderTop: '2px solid var(--accent-color)' }}>
+                <span className="stat-label">PAYBACK PERIOD</span>
+                <span className="stat-value text-secondary">
+                  {insights.paybackPeriod === Infinity ? '∞' : `${insights.paybackPeriod.toFixed(1)} mo`}
+                </span>
+              </div>
+            </div>
+
+            <div className="card">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
+                <TrendingUp size={16} color="var(--accent-color)" />
+                <h3 style={{ margin: 0, fontSize: '0.9rem', color: 'white' }}>Sensitivity Analysis (What-If)</h3>
+              </div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--glass-border)' }}>
+                    <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Variation (%)</th>
+                    <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Estimated Profit / Loss ({currency.symbol})</th>
+                    <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sensitivityData && sensitivityData.map((row, idx) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.02)' }}>
+                      <td style={{ padding: '8px', color: 'white', fontWeight: '600' }}>{row.variation > 0 ? `+${row.variation}` : row.variation}%</td>
+                      <td style={{ padding: '8px' }}>{currency.symbol}{Math.round(row.profit).toLocaleString()}</td>
+                      <td style={{ padding: '8px' }}>
+                        <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: '4px', background: row.profit >= 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)', color: row.profit >= 0 ? '#10b981' : '#ef4444' }}>
+                          {row.profit >= 0 ? 'Profitable' : 'Loss'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p style={{ marginTop: '1rem', fontSize: '0.7rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                *This simulates varying Conversion and Unit Costs simultaneously.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Strategic Recommendations */}
+        {insights.tips.length > 0 && (
+          <div className="card" style={{ borderLeft: '4px solid #f59e0b' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
+              <Lightbulb size={24} className="text-warning" />
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '800' }}>Strategic Recommendations</h3>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+              {insights.tips.map((insight, idx) => (
+                <div key={idx} style={{ padding: '15px', borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--glass-border)', position: 'relative' }}>
+                  <div style={{ position: 'absolute', top: '10px', right: '10px', fontSize: '0.65rem', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', background: insight.priority === 'High' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(255, 255, 255, 0.05)', color: insight.priority === 'High' ? '#ef4444' : '#94a3b8', border: '1px solid currentColor' }}>
+                    {insight.priority} Priority
+                  </div>
+                  <div style={{ fontWeight: '800', color: 'white', fontSize: '1rem', width: '90%', marginBottom: '6px' }}>{insight.text}</div>
+                  <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
+                    {insight.advice}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+          {/* Quick Currency Converter */}
+          <div className="card" style={{ marginTop: '1.5rem', background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.05), rgba(99, 102, 241, 0.05))', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <DollarSign size={20} color="#10b981" />
+                <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>Quick Currency Conversion</h3>
+              </div>
+              <select 
+                value={targetCurrency.code}
+                onChange={(e) => setTargetCurrency(CURRENCIES.find(c => c.code === e.target.value) || CURRENCIES[0])}
+                style={{ padding: '6px 12px', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid var(--glass-border)', color: 'white', outline: 'none' }}
+              >
+                {CURRENCIES.map(c => (
+                  <option key={c.code} value={c.code} style={{ background: '#1e1e2d', color: 'white' }}>{c.code} ({c.symbol})</option>
+                ))}
+              </select>
+            </div>
+            
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
+              <div style={{ padding: '10px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>GROSS REVENUE</div>
+                <div style={{ fontWeight: '700', color: 'white' }}>{targetCurrency.symbol}{((financials.revenue / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+              </div>
+              <div style={{ padding: '10px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>COMMISSION</div>
+                <div style={{ fontWeight: '700', color: '#ef4444' }}>{targetCurrency.symbol}{((financials.commission / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+              </div>
+              <div style={{ padding: '10px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>GROSS PROFIT (NET REV)</div>
+                <div style={{ fontWeight: '700', color: '#10b981' }}>{targetCurrency.symbol}{((financials.netRevenue / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+              </div>
+              <div style={{ padding: '10px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>TOTAL COST</div>
+                <div style={{ fontWeight: '700', color: '#ef4444' }}>{targetCurrency.symbol}{((financials.totalCost / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+              </div>
+              <div style={{ padding: '10px', background: 'rgba(16, 185, 129, 0.1)', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>NET PROFIT</div>
+                <div style={{ fontWeight: '900', color: financials.profit >= 0 ? '#10b981' : '#ef4444' }}>{targetCurrency.symbol}{((financials.profit / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+              </div>
+            </div>
+            <p style={{ margin: '10px 0 0 0', fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic', textAlign: 'right' }}>
+              *Converted from {currency.code} to {targetCurrency.code} using standard static rates.
+            </p>
+          </div>
+        </>
+        ) : (
+          <div style={{ display: 'contents' }}>
+            {/* Baseline Column */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              <div className="comparative-header">Baseline (Current)</div>
+              
+              <div className="card stat-card" style={{ borderLeft: '4px solid var(--text-secondary)' }}>
+                <span className="stat-label">Net Profit</span>
+                <span className={`stat-value ${financials.profit >= 0 ? 'text-success' : 'text-error'}`}>{currency.symbol}{Math.round(financials.profit).toLocaleString()}</span>
+              </div>
+              <div className="card stat-card">
+                <span className="stat-label">Profit Margin</span>
+                <span className="stat-value">{financials.margin.toFixed(1)}%</span>
+              </div>
+
+              <div className="card">
+                <div className="stat-label" style={{ marginBottom: '1rem' }}>Conversion Funnel</div>
+                <ConversionFunnel 
+                  total={totalUsers} 
+                  free={Math.max(0, totalUsers - plans.reduce((s, p) => s + p.paidUsers, 0))} 
+                  paid={plans.reduce((s, p) => s + p.paidUsers, 0)} 
+                />
+              </div>
+
+              <div className="card">
+                <div className="stat-label">LTV / CAC Ratio</div>
+                <div style={{ fontSize: '2rem', fontWeight: '900', color: 'white' }}>{(insights?.ltvCacRatio || 0).toFixed(2)}x</div>
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Healthy target: &gt; 3.0x</div>
+              </div>
+            </div>
+
+            {/* Simulated Column */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              <div className="comparative-header" style={{ color: 'var(--accent-color)', borderColor: 'var(--accent-color)' }}>Simulated Scenario</div>
+              
+              <div className="card stat-card" style={{ background: 'rgba(99, 102, 241, 0.05)', borderLeft: '4px solid var(--accent-color)' }}>
+                <span className="stat-label">Projected Profit</span>
+                <span className={`stat-value ${projectedFinancials.profit >= 0 ? 'text-success' : 'text-error'}`} style={{ fontSize: '1.8rem' }}>
+                  {currency.symbol}{Math.round(projectedFinancials.profit).toLocaleString()}
+                </span>
+                <div style={{ fontSize: '0.8rem', fontWeight: '700', color: projectedFinancials.deltaProfit >= 0 ? 'var(--success-color)' : 'var(--error-color)', marginTop: '5px' }}>
+                  {projectedFinancials.deltaProfit >= 0 ? '▲' : '▼'} {currency.symbol}{Math.abs(Math.round(projectedFinancials.deltaProfit)).toLocaleString()} change
+                </div>
+              </div>
+
+              <div className="card">
+                <ProfitGauge margin={projectedFinancials.margin} />
+              </div>
+
+              <div className="card">
+                <div className="stat-label" style={{ marginBottom: '1rem' }}>Simulator Insights</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {projectedFinancials.insights.map((insight, idx) => (
+                    <div key={idx} className={`insight-alert ${insight.type}`}>
+                      {insight.type === 'risk' && <AlertTriangle size={16} />}
+                      {insight.type === 'opportunity' && <TrendingUp size={16} />}
+                      {insight.type === 'warning' && <ShieldAlert size={16} />}
+                      {insight.type === 'opt' && <Target size={16} />}
+                      <div>
+                        <div style={{ fontWeight: '800', fontSize: '0.75rem', textTransform: 'uppercase' }}>{insight.label}</div>
+                        <div>{insight.text}</div>
+                      </div>
+                    </div>
+                  ))}
+                  {projectedFinancials.insights.length === 0 && (
+                    <div style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.8rem', padding: '20px' }}>
+                      Simulation stable. Move sliders to identify risks or opportunities.
                     </div>
                   )}
                 </div>
-                <div className="chart-container">
-                  <Bar data={chartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
-                </div>
               </div>
-            </>
-          ) : (
-            <div style={{ display: 'contents' }}>
-              {/* Comparative Views */}
+
+              <div className="card">
+                <div className="stat-label" style={{ marginBottom: '1rem' }}>Simulated Funnel</div>
+                <ConversionFunnel 
+                  total={projectedFinancials.totalUsers} 
+                  free={projectedFinancials.freeUsers} 
+                  paid={projectedFinancials.paidUsers} 
+                />
+              </div>
             </div>
-          )
+          </div>
         )}
       </main>
-    </div>
+      </div>
+    )
   );
 };
 
