@@ -87,7 +87,15 @@ ChartJS.register(
   Legend
 );
 
+const CURRENCIES = [
+  { code: 'INR', symbol: '₹', label: 'Rupees' },
+  { code: 'USD', symbol: '$', label: 'US Dollars' },
+  { code: 'EUR', symbol: '€', label: 'Euros' },
+  { code: 'GBP', symbol: '£', label: 'British Pounds' }
+];
+
 const App = () => {
+  const [currency, setCurrency] = useState(CURRENCIES[0]);
   const [mode, setMode] = useState('paid'); // 'total' or 'paid'
   const [unitCost, setUnitCost] = useState(2.5);
   const [totalUsers, setTotalUsers] = useState(1000);
@@ -119,7 +127,7 @@ const App = () => {
   const [isBaselineCostsForAll, setIsBaselineCostsForAll] = useState(true);
   const [isAdvancedMode, setIsAdvancedMode] = useState(false);
   const [churnRate, setChurnRate] = useState(5); // 5% monthly churn
-  const [cac, setCac] = useState(100); // ₹100 to acquire one user
+  const [cac, setCac] = useState(100); // 100 to acquire one user
 
   // Persistence Logic
   useEffect(() => {
@@ -146,7 +154,7 @@ const App = () => {
       freeUsage, plans, expenses, churnRate, cac, isBaselineCostsForAll
     };
     localStorage.setItem('profitlytics_data', JSON.stringify(data));
-  }, [unitCost, totalUsers, commissionRate, commissionName, isCustomCommission, freeUsage, plans, expenses, churnRate, cac, isBaselineCostsForAll]);
+  }, [unitCost, totalUsers, commissionRate, commissionName, isCustomCommission, freeUsage, plans, expenses, churnRate, cac, isBaselineCostsForAll, currency]);
 
   const updateAllPlansForTotalUsers = (newTotal) => {
     setPlans(prev => prev.map(plan => ({
@@ -510,7 +518,7 @@ const App = () => {
     labels: mode === 'total' ? ['Op Costs', 'Fixed Expenses'] : ['Revenue', 'Comm + Op Cost', 'Fixed Expenses', 'Net Profit'],
     datasets: [
       {
-        label: 'Financials (₹)',
+        label: `Financials (${currency.symbol})`,
         data: mode === 'total' 
           ? [financials.opCost, financials.expenses] 
           : [financials.revenue, financials.opCost, financials.expenses, financials.profit],
@@ -530,6 +538,19 @@ const App = () => {
           <h1 style={{ margin: 0, fontSize: '1.2rem' }}>Profitlytics</h1>
         </div>
 
+        <div style={{ marginBottom: '20px', padding: '15px', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
+          <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '8px', display: 'block', fontWeight: '600' }}>Currency Selector</label>
+          <select 
+            value={currency.code}
+            onChange={(e) => setCurrency(CURRENCIES.find(c => c.code === e.target.value) || CURRENCIES[0])}
+            style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', outline: 'none', cursor: 'pointer' }}
+          >
+            {CURRENCIES.map(c => (
+              <option key={c.code} value={c.code} style={{ background: '#1e1e2d', color: 'white' }}>{c.label} ({c.symbol})</option>
+            ))}
+          </select>
+        </div>
+
         {!isSimulatorMode ? (
           <>
             <div className="mode-toggle">
@@ -543,7 +564,7 @@ const App = () => {
             </div>
 
             <div className="input-group">
-              <label><TrendingUp size={14} /> Unit Cost (₹)</label>
+              <label><TrendingUp size={14} /> Unit Cost ({currency.symbol})</label>
               <input type="number" min="0" value={unitCost} onChange={(e) => setUnitCost(Math.max(0, parseFloat(e.target.value) || 0))} step="0.1" />
             </div>
 
@@ -598,7 +619,7 @@ const App = () => {
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                       <div>
-                        <label style={{ fontSize: '0.7rem' }}>Price (₹)</label>
+                        <label style={{ fontSize: '0.7rem' }}>Price ({currency.symbol})</label>
                         <input type="number" min="0" value={plan.price || ''} onChange={(e) => handlePlanChange(plan.id, 'price', e.target.value)} />
                       </div>
                       <div>
@@ -627,11 +648,11 @@ const App = () => {
             <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
               <label style={{ fontWeight: '700', color: 'white', marginBottom: '15px', display: 'block' }}>Fixed Expenses (Monthly)</label>
               <div className="input-group">
-                <label><Zap size={14} /> Marketing / Ads (₹)</label>
+                <label><Zap size={14} /> Marketing / Ads ({currency.symbol})</label>
                 <input type="number" min="0" value={expenses.marketing || ''} onChange={(e) => handleExpenseChange('marketing', parseFloat(e.target.value) || 0)} />
               </div>
               <div className="input-group">
-                <label><Settings size={14} /> Servers & Tools (₹)</label>
+                <label><Settings size={14} /> Servers & Tools ({currency.symbol})</label>
                 <input type="number" min="0" value={expenses.other || ''} onChange={(e) => handleExpenseChange('other', parseFloat(e.target.value) || 0)} />
               </div>
             </div>
@@ -687,7 +708,7 @@ const App = () => {
                     <input type="number" min="0" value={churnRate || ''} onChange={(e) => setChurnRate(Math.max(0, parseFloat(e.target.value) || 0))} step="0.1" />
                   </div>
                   <div className="input-group">
-                    <label>Marketing CAC (₹ / user)</label>
+                    <label>Marketing CAC ({currency.symbol} / user)</label>
                     <input type="number" min="0" value={cac || ''} onChange={(e) => setCac(Math.max(0, parseFloat(e.target.value) || 0))} />
                   </div>
                 </div>
@@ -779,21 +800,34 @@ const App = () => {
 
       {/* Main Content */}
       <main className="main-content">
+        <div style={{ marginBottom: '20px', padding: '15px', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
+          <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '8px', display: 'block', fontWeight: '600' }}>Currency Selector</label>
+          <select 
+            value={currency.code}
+            onChange={(e) => setCurrency(CURRENCIES.find(c => c.code === e.target.value) || CURRENCIES[0])}
+            style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', outline: 'none', cursor: 'pointer' }}
+          >
+            {CURRENCIES.map(c => (
+              <option key={c.code} value={c.code} style={{ background: '#1e1e2d', color: 'white' }}>{c.label} ({c.symbol})</option>
+            ))}
+          </select>
+        </div>
+
         {!isSimulatorMode ? (
           <>
             {/* Top Cards */}
         <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
           <div className="card stat-card">
             <span className="stat-label">GROSS REVENUE</span>
-            <span className="stat-value">₹{financials.revenue.toLocaleString()}</span>
+            <span className="stat-value">{currency.symbol}{financials.revenue.toLocaleString()}</span>
           </div>
           <div className="card stat-card">
             <span className="stat-label">NET REVENUE</span>
-            <span className="stat-value text-secondary">₹{financials.netRevenue.toLocaleString()}</span>
+            <span className="stat-value text-secondary">{currency.symbol}{financials.netRevenue.toLocaleString()}</span>
           </div>
           <div className="card stat-card">
             <span className="stat-label">TOTAL BURN (OP + FIX)</span>
-            <span className="stat-value">₹{financials.totalCost.toLocaleString()}</span>
+            <span className="stat-value">{currency.symbol}{financials.totalCost.toLocaleString()}</span>
           </div>
           <div className="card stat-card">
             <span className="stat-label">NET PROFIT</span>
@@ -802,7 +836,7 @@ const App = () => {
               financials.profit < 0 ? 'text-error' : 
               'text-warning'
             }`}>
-              ₹{financials.profit.toLocaleString()}
+              {currency.symbol}{financials.profit.toLocaleString()}
             </span>
           </div>
           <div className="card stat-card">
@@ -850,15 +884,15 @@ const App = () => {
                 </div>
                 <div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Revenue</div>
-                  <div style={{ fontWeight: '600', color: 'white' }}>₹0</div>
+                  <div style={{ fontWeight: '600', color: 'white' }}>{currency.symbol}0</div>
                 </div>
                 <div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Cost</div>
-                  <div style={{ fontWeight: '600', color: '#ef4444' }}>₹{Math.round(financials.freeCost || 0).toLocaleString()}</div>
+                  <div style={{ fontWeight: '600', color: '#ef4444' }}>{currency.symbol}{Math.round(financials.freeCost || 0).toLocaleString()}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit</div>
-                  <div style={{ fontWeight: '600', color: '#ef4444' }}>-₹{Math.round(financials.freeCost || 0).toLocaleString()}</div>
+                  <div style={{ fontWeight: '600', color: '#ef4444' }}>-{currency.symbol}{Math.round(financials.freeCost || 0).toLocaleString()}</div>
                 </div>
               </div>
               
@@ -870,16 +904,16 @@ const App = () => {
                   </div>
                   <div>
                     <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Revenue</div>
-                    <div style={{ fontWeight: '600', color: '#10b981' }}>₹{Math.round(plan.revenue).toLocaleString()}</div>
+                    <div style={{ fontWeight: '600', color: '#10b981' }}>{currency.symbol}{Math.round(plan.revenue).toLocaleString()}</div>
                   </div>
                   <div>
                     <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Cost (Op + Comm)</div>
-                    <div style={{ fontWeight: '600', color: '#ef4444' }}>₹{Math.round(plan.cost).toLocaleString()}</div>
+                    <div style={{ fontWeight: '600', color: '#ef4444' }}>{currency.symbol}{Math.round(plan.cost).toLocaleString()}</div>
                   </div>
                   <div>
                     <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit</div>
                     <div style={{ fontWeight: '600', color: plan.profit >= 0 ? '#10b981' : '#ef4444' }}>
-                      {plan.profit >= 0 ? '+' : ''}₹{Math.round(plan.profit).toLocaleString()}
+                      {plan.profit >= 0 ? '+' : ''}{currency.symbol}{Math.round(plan.profit).toLocaleString()}
                     </div>
                   </div>
                 </div>
@@ -892,19 +926,19 @@ const App = () => {
                 </div>
                 <div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Tot. Revenue</div>
-                  <div style={{ fontWeight: '800', color: '#10b981' }}>₹{Math.round(financials.revenue).toLocaleString()}</div>
+                  <div style={{ fontWeight: '800', color: '#10b981' }}>{currency.symbol}{Math.round(financials.revenue).toLocaleString()}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Fees & Op Cost</div>
                   <div style={{ fontWeight: '700', color: '#ef4444', fontSize: '0.75rem' }}>
-                    Fees: ₹{Math.round(financials.commission).toLocaleString()}<br/>
-                    Ops: ₹{Math.round(financials.serverCost).toLocaleString()}
+                    Fees: {currency.symbol}{Math.round(financials.commission).toLocaleString()}<br/>
+                    Ops: {currency.symbol}{Math.round(financials.serverCost).toLocaleString()}
                   </div>
                 </div>
                 <div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Net Profit</div>
                   <div style={{ fontWeight: '900', color: financials.profit >= 0 ? '#10b981' : '#ef4444', fontSize: '1.1rem' }}>
-                    {financials.profit >= 0 ? '+' : ''}₹{Math.round(financials.profit).toLocaleString()}
+                    {financials.profit >= 0 ? '+' : ''}{currency.symbol}{Math.round(financials.profit).toLocaleString()}
                   </div>
                 </div>
               </div>
@@ -980,26 +1014,26 @@ const App = () => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                     <span color="var(--text-secondary)">Net Profit</span>
                     <span style={{ color: projectedFinancials?.profit >= financials.profit ? '#10b981' : '#ef4444', fontWeight: '800' }}>
-                      ₹{Math.round(projectedFinancials?.profit || 0).toLocaleString()}
+                      {currency.symbol}{Math.round(projectedFinancials?.profit || 0).toLocaleString()}
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                     <span color="var(--text-secondary)">Monthly Revenue</span>
                     <span style={{ color: 'white', fontWeight: '600' }}>
-                      ₹{Math.round(projectedFinancials?.revenue || 0).toLocaleString()}
+                      {currency.symbol}{Math.round(projectedFinancials?.revenue || 0).toLocaleString()}
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                     <span color="var(--text-secondary)">Customer LTV</span>
                     <span style={{ color: (projectedFinancials?.ltv || 0) >= (insights.ltv || 0) ? '#10b981' : '#ef4444', fontWeight: '600' }}>
-                      ₹{Math.round(projectedFinancials?.ltv || 0).toLocaleString()}
+                      {currency.symbol}{Math.round(projectedFinancials?.ltv || 0).toLocaleString()}
                     </span>
                   </div>
                   <div style={{ borderTop: '1px solid var(--glass-border)', marginTop: '5px', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit Delta</span>
                     <span style={{ fontSize: '1rem', fontWeight: '900', color: (projectedFinancials?.deltaProfit || 0) >= 0 ? '#10b981' : '#ef4444' }}>
                       {(projectedFinancials?.deltaProfit || 0) >= 0 ? '+' : ''}
-                      ₹{Math.round(projectedFinancials?.deltaProfit || 0).toLocaleString()}
+                      {currency.symbol}{Math.round(projectedFinancials?.deltaProfit || 0).toLocaleString()}
                     </span>
                   </div>
                 </div>
@@ -1019,7 +1053,7 @@ const App = () => {
                 {breakEven.unreachable ? (
                   "Your current pricing/cost structure cannot reach break-even. Contribution margin is negative."
                 ) : (
-                  <>To cover all fixed expenses (₹{financials.expenses.toLocaleString()}) and operational costs, you need a total of <strong>{breakEven.users.toLocaleString()} users</strong> at your current conversion mix.</>
+                  <>To cover all fixed expenses ({currency.symbol}{financials.expenses.toLocaleString()}) and operational costs, you need a total of <strong>{breakEven.users.toLocaleString()} users</strong> at your current conversion mix.</>
                 )}
               </div>
             </div>
@@ -1038,7 +1072,7 @@ const App = () => {
             }
           </div>
           <div style={{ marginTop: '10px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Breakdown: Revenue (₹{financials.revenue.toLocaleString()}) - Op Costs (₹{financials.opCost.toLocaleString()}) - Fixed Expenses (₹{financials.expenses.toLocaleString()})
+            Breakdown: Revenue ({currency.symbol}{financials.revenue.toLocaleString()}) - Op Costs (₹{financials.opCost.toLocaleString()}) - Fixed Expenses (₹{financials.expenses.toLocaleString()})
           </div>
         </div>
 
@@ -1048,7 +1082,7 @@ const App = () => {
             <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
               <div className="card stat-card" style={{ padding: '1rem', borderTop: '2px solid var(--accent-color)' }}>
                 <span className="stat-label">LIFETIME VALUE (LTV)</span>
-                <span className="stat-value text-success">₹{insights.ltv.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                <span className="stat-value text-success">{currency.symbol}{insights.ltv.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
               </div>
               <div className="card stat-card" style={{ padding: '1rem', borderTop: '2px solid var(--accent-color)' }}>
                 <span className="stat-label">LTV / CAC RATIO</span>
@@ -1073,7 +1107,7 @@ const App = () => {
                 <thead>
                   <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--glass-border)' }}>
                     <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Variation (%)</th>
-                    <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Estimated Profit / Loss (₹)</th>
+                    <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Estimated Profit / Loss ({currency.symbol})</th>
                     <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Status</th>
                   </tr>
                 </thead>
@@ -1081,7 +1115,7 @@ const App = () => {
                   {sensitivityData && sensitivityData.map((row, idx) => (
                     <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.02)' }}>
                       <td style={{ padding: '8px', color: 'white', fontWeight: '600' }}>{row.variation > 0 ? `+${row.variation}` : row.variation}%</td>
-                      <td style={{ padding: '8px' }}>₹{Math.round(row.profit).toLocaleString()}</td>
+                      <td style={{ padding: '8px' }}>{currency.symbol}{Math.round(row.profit).toLocaleString()}</td>
                       <td style={{ padding: '8px' }}>
                         <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: '4px', background: row.profit >= 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)', color: row.profit >= 0 ? '#10b981' : '#ef4444' }}>
                           {row.profit >= 0 ? 'Profitable' : 'Loss'}
@@ -1129,7 +1163,7 @@ const App = () => {
               
               <div className="card stat-card" style={{ borderLeft: '4px solid var(--text-secondary)' }}>
                 <span className="stat-label">Net Profit</span>
-                <span className={`stat-value ${financials.profit >= 0 ? 'text-success' : 'text-error'}`}>₹{Math.round(financials.profit).toLocaleString()}</span>
+                <span className={`stat-value ${financials.profit >= 0 ? 'text-success' : 'text-error'}`}>{currency.symbol}{Math.round(financials.profit).toLocaleString()}</span>
               </div>
               <div className="card stat-card">
                 <span className="stat-label">Profit Margin</span>
