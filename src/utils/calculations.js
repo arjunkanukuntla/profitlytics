@@ -1,4 +1,14 @@
 export const calculateEconomics = (scenario) => {
+  if (!scenario || !scenario.metrics || !scenario.revenueModel || !scenario.costs) {
+    return {
+      users: { total: 0, free: 0, paid: 0 },
+      revenue: { gross: 0, net: 0, fees: 0 },
+      costs: { free: 0, paid: 0, infra: 0, fixed: 0, marketing: 0, total: 0 },
+      profitability: { profit: 0, margin: 0 },
+      saas: { ltv: 0, cac: 0, ltvCacRatio: 0, paybackPeriod: 0 },
+      breakEven: { users: 0, possible: false }
+    };
+  }
   const { metrics, revenueModel, costs, capital } = scenario;
   
   // 1. User breakdown

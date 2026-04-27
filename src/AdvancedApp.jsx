@@ -30,51 +30,69 @@ const AdvancedApp = ({ onBack }) => {
     saveAsBaseline
   } = useScenarios();
 
-  if (!activeScenario) return null;
+  if (!activeScenario || !activeScenario.metrics || !activeScenario.revenueModel) {
+    return (
+      <div style={{ color: 'white', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: '20px' }}>
+        <p>No active scenario found or data is loading...</p>
+        <button onClick={onBack} className="mode-btn">Return to Simple Mode</button>
+      </div>
+    );
+  }
 
-  const activeCalc = calculateEconomics(activeScenario);
+  try {
+    const activeCalc = calculateEconomics(activeScenario);
 
-  return (
-    <div className="dashboard">
-      <Sidebar 
-        scenarios={scenarios}
-        activeId={activeId}
-        setActiveId={setActiveId}
-        activeScenario={activeScenario}
-        updateScenario={updateScenario}
-        cloneScenario={cloneScenario}
-        deleteScenario={deleteScenario}
-        saveAsBaseline={saveAsBaseline}
-        onBack={onBack}
-      />
-      
-      <main className="main-content" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '-10px' }}>
-          <select 
-            value={currency.code}
-            onChange={(e) => setCurrency(CURRENCIES.find(c => c.code === e.target.value) || CURRENCIES[0])}
-            style={{ padding: '8px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--glass-border)', color: 'white', borderRadius: '6px', outline: 'none' }}
-          >
-            {CURRENCIES.map(c => (
-              <option key={c.code} value={c.code} style={{ background: '#0b0e14' }}>{c.code} ({c.symbol})</option>
-            ))}
-          </select>
-        </div>
-
-        <DashboardCards calc={activeCalc} currencySymbol={currency.symbol} />
+    return (
+      <div className="dashboard">
+        <Sidebar 
+          scenarios={scenarios}
+          activeId={activeId}
+          setActiveId={setActiveId}
+          activeScenario={activeScenario}
+          updateScenario={updateScenario}
+          cloneScenario={cloneScenario}
+          deleteScenario={deleteScenario}
+          saveAsBaseline={saveAsBaseline}
+          onBack={onBack}
+        />
         
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-          <FunnelView calc={activeCalc} currencySymbol={currency.symbol} />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <RunwayEstimator calc={activeCalc} currencySymbol={currency.symbol} cashInBank={activeScenario.capital.cashInBank} />
-            <FragilitySimulator scenario={activeScenario} baseCalc={activeCalc} currencySymbol={currency.symbol} />
+        <main className="main-content" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '-10px' }}>
+            <select 
+              value={currency.code}
+              onChange={(e) => setCurrency(CURRENCIES.find(c => c.code === e.target.value) || CURRENCIES[0])}
+              style={{ padding: '8px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--glass-border)', color: 'white', borderRadius: '6px', outline: 'none' }}
+            >
+              {CURRENCIES.map(c => (
+                <option key={c.code} value={c.code} style={{ background: '#0b0e14' }}>{c.code} ({c.symbol})</option>
+              ))}
+            </select>
           </div>
-        </div>
 
-        <ScenarioComparison scenarios={scenarios} currencySymbol={currency.symbol} />
-      </main>
-    </div>
-  );
+          <DashboardCards calc={activeCalc} currencySymbol={currency.symbol} />
+          
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+            <FunnelView calc={activeCalc} currencySymbol={currency.symbol} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <RunwayEstimator calc={activeCalc} currencySymbol={currency.symbol} cashInBank={activeScenario.capital.cashInBank} />
+              <FragilitySimulator scenario={activeScenario} baseCalc={activeCalc} currencySymbol={currency.symbol} />
+            </div>
+          </div>
+
+          <ScenarioComparison scenarios={scenarios} currencySymbol={currency.symbol} />
+        </main>
+      </div>
+    );
+  } catch (error) {
+    console.error("AdvancedApp render error:", error);
+    return (
+      <div style={{ color: 'white', padding: '40px', textAlign: 'center' }}>
+        <h2>Something went wrong in Version 2.</h2>
+        <p>{error.message}</p>
+        <button onClick={onBack} className="mode-btn" style={{ marginTop: '20px' }}>Return to Simple Mode</button>
+      </div>
+    );
+  }
 };
 
 export default AdvancedApp;

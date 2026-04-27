@@ -31,8 +31,13 @@ const DEFAULT_SCENARIO = {
 
 export const useScenarios = () => {
   const [scenarios, setScenarios] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [DEFAULT_SCENARIO];
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [DEFAULT_SCENARIO];
+    } catch (e) {
+      console.error("Error loading scenarios:", e);
+      return [DEFAULT_SCENARIO];
+    }
   });
   
   const [activeId, setActiveId] = useState('baseline');
