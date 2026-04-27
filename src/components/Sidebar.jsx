@@ -124,13 +124,88 @@ export const Sidebar = ({
         <Section title="Audience & Growth" icon={Users} defaultOpen={true}>
           <Field label="Total Users" value={m.totalUsers} onChange={(v) => setMetric('totalUsers', v)} />
           <Field label="Monthly Growth" value={m.monthlyGrowthRate} onChange={(v) => setMetric('monthlyGrowthRate', v)} suffix="%" step={0.5} />
-          <Field label="Conversion Rate" value={m.conversionRate} onChange={(v) => setMetric('conversionRate', v)} suffix="%" step={0.1} />
           <Field label="Monthly Churn" value={m.monthlyChurn} onChange={(v) => setMetric('monthlyChurn', v)} suffix="%" step={0.5} />
           <Field label="Expansion Rate" value={m.expansionRate} onChange={(v) => setMetric('expansionRate', v)} suffix="%" step={0.5} />
         </Section>
 
         <Section title="Pricing & Revenue" icon={DollarSign} defaultOpen={true}>
-          <Field label="Avg Subscription Price" value={r.avgTicketSize} onChange={(v) => setRevenue('avgTicketSize', v)} suffix="/mo" />
+          <div style={{ marginBottom: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: '600' }}>PLANS</span>
+              <button 
+                onClick={() => {
+                  const newPlans = [...(r.plans || [])];
+                  const newId = newPlans.length > 0 ? Math.max(...newPlans.map(p => p.id)) + 1 : 1;
+                  newPlans.push({ id: newId, name: `Subscription ${newId}`, price: 29, conversionRate: 1 });
+                  setRevenue('plans', newPlans);
+                }}
+                className="mode-btn" 
+                style={{ padding: '2px 6px', fontSize: '0.65rem' }}
+              >
+                <Plus size={10} style={{ marginRight: '2px' }} /> Add
+              </button>
+            </div>
+            
+            {(r.plans || []).map((plan, index) => (
+              <div key={plan.id} style={{ background: 'rgba(255,255,255,0.02)', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid var(--glass-border)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <input 
+                    type="text" 
+                    value={plan.name}
+                    onChange={(e) => {
+                      const newPlans = [...r.plans];
+                      newPlans[index].name = e.target.value;
+                      setRevenue('plans', newPlans);
+                    }}
+                    style={{ fontSize: '0.75rem', padding: '4px', background: 'transparent', border: '1px solid transparent', borderBottom: '1px solid var(--glass-border)', color: 'white', width: '120px' }}
+                  />
+                  {(r.plans || []).length > 1 && (
+                    <button 
+                      onClick={() => {
+                        const newPlans = r.plans.filter(p => p.id !== plan.id);
+                        setRevenue('plans', newPlans);
+                      }}
+                      style={{ background: 'none', border: 'none', color: 'var(--error-color)', cursor: 'pointer', padding: '0 4px' }}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
+                </div>
+                
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div className="input-group" style={{ marginBottom: '0' }}>
+                    <label style={{ fontSize: '0.65rem' }}>Price (/mo)</label>
+                    <input 
+                      type="number" 
+                      min="0"
+                      value={plan.price}
+                      onChange={(e) => {
+                        const newPlans = [...r.plans];
+                        newPlans[index].price = Math.max(0, parseFloat(e.target.value) || 0);
+                        setRevenue('plans', newPlans);
+                      }}
+                      style={{ padding: '4px 6px', fontSize: '0.75rem' }}
+                    />
+                  </div>
+                  <div className="input-group" style={{ marginBottom: '0' }}>
+                    <label style={{ fontSize: '0.65rem' }}>Conv. (%)</label>
+                    <input 
+                      type="number" 
+                      min="0"
+                      step="0.1"
+                      value={plan.conversionRate}
+                      onChange={(e) => {
+                        const newPlans = [...r.plans];
+                        newPlans[index].conversionRate = Math.max(0, parseFloat(e.target.value) || 0);
+                        setRevenue('plans', newPlans);
+                      }}
+                      style={{ padding: '4px 6px', fontSize: '0.75rem' }}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
           <Field label="Platform Fee" value={r.platformFee} onChange={(v) => setRevenue('platformFee', v)} suffix="%" step={0.1} />
         </Section>
 

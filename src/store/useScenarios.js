@@ -8,16 +8,16 @@ const DEFAULT_SCENARIO = {
   isBaseline: true,
   metrics: {
     totalUsers: 10000,
-    monthlyGrowthRate: 5,     // % new users per month
-    conversionRate: 2,         // % free → paid
-    monthlyChurn: 5,           // % paid users lost per month
-    expansionRate: 0,          // % existing paid users that upgrade
+    monthlyGrowthRate: 5,
+    conversionRate: 2,
+    monthlyChurn: 5,
+    expansionRate: 0,
   },
   revenueModel: {
-    avgTicketSize: 29,
+    plans: [
+      { id: 1, name: 'Subscription 1', price: 29, conversionRate: 2, paidUsers: 200 }
+    ],
     platformFee: 15,
-    annualDiscount: 0,         // % discount for annual plans
-    annualPlanPercent: 0,      // % of paid users on annual
   },
   costs: {
     freeUserCost: 0.10,
@@ -48,15 +48,78 @@ const deepMerge = (target, source) => {
   return result;
 };
 
+// Map V1 data to V2 Scenario structure
+const mapV1ToV2 = (v1Data) => {
+  const scenario = JSON.parse(JSON.stringify(DEFAULT_SCENARIO));
+  if (v1Data.totalUsers !== undefined) scenario.metrics.totalUsers = v1Data.totalUsers;
+  if (v1Data.churnRate !== undefined) scenario.metrics.monthlyChurn = v1Data.churnRate;
+  if (v1Data.commissionRate !== undefined) scenario.revenueModel.platformFee = v1Data.commissionRate;
+  if (v1Data.plans && Array.isArray(v1Data.plans)) {
+    scenario.revenueModel.plans = v1Data.plans;
+    // Calculate total conversion rate based on plans for V2 metrics
+    scenario.metrics.conversionRate = v1Data.plans.reduce((sum, p) => sum + (p.conversionRate || 0), 0);
+  }
+  if (v1Data.expenses) {
+    if (v1Data.expenses.marketing !== undefined) scenario.costs.marketingBudget = v1Data.expenses.marketing;
+    if (v1Data.expenses.other !== undefined) scenario.costs.fixedMonthlyCosts = v1Data.expenses.other;
+  }
+  if (v1Data.unitCost !== undefined && v1Data.freeUsage !== undefined) {
+    scenario.costs.freeUserCost = v1Data.unitCost * v1Data.freeUsage;
+  }
+  return scenario;
+};
+
 export const useScenarios = () => {
   const [scenarios, setScenarios] = useState(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (!saved) return [DEFAULT_SCENARIO];
-      const parsed = JSON.parse(saved);
-      if (!Array.isArray(parsed) || parsed.length === 0) return [DEFAULT_SCENARIO];
-      // Merge each scenario with defaults so new fields are always present
-      return parsed.map(s => deepMerge(s, DEFAULT_SCENARIO));
+      // 1. Try to load V2 data
+      const savedV2 = localStorage.getItem(STORAGE_KEY);
+      
+      // 2. Try to load V1 data
+      const savedV1 = localStorage.getItem('profitlytics_data');
+      let v1Scenario = null;
+      if (savedV1) {
+        try {
+          const v1Data = JSON.parse(savedV1);
+          v1Scenario = mapV1ToV2(v1Data);
+        } catch (e) {
+          console.error("Error parsing V1 data", e);
+        }
+      }
+
+      if (!savedV2) {
+        // If no V2 data exists, but V1 does, seed with V1!
+        return v1Scenario ? [v1Scenario] : [DEFAULT_SCENARIO];
+      }
+
+      const parsed = JSON.parse(savedV2);
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        return v1Scenario ? [v1Scenario] : [DEFAULT_SCENARIO];
+      }
+
+      // Merge each scenario with defaults
+      return parsed.map(s => {
+        let merged = deepMerge(s, DEFAULT_SCENARIO);
+        // Migration: If the scenario has avgTicketSize but no plans, migrate it
+        if (merged.revenueModel.avgTicketSize !== undefined && (!merged.revenueModel.plans || merged.revenueModel.plans.length === 0)) {
+          merged.revenueModel.plans = [{
+            id: 1,
+            name: 'Subscription 1',
+            price: merged.revenueModel.avgTicketSize,
+            conversionRate: merged.metrics.conversionRate,
+            paidUsers: Math.round(merged.metrics.totalUsers * (merged.metrics.conversionRate / 100))
+          }];
+        }
+        
+        // IMPORTANT: If this is the 'baseline' scenario, and we just mounted, 
+        // we might want to sync ANY changes the user just made in V1.
+        // For a seamless experience, we can override the 'baseline' with V1 data on every load.
+        if (merged.isBaseline && v1Scenario) {
+          merged = { ...merged, ...v1Scenario, id: 'baseline', isBaseline: true, name: 'Baseline' };
+        }
+
+        return merged;
+      });
     } catch (e) {
       console.error("Error loading scenarios:", e);
       return [DEFAULT_SCENARIO];

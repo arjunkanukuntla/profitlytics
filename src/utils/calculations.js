@@ -12,15 +12,31 @@ export const calculateEconomics = (scenario) => {
 
   const { metrics, revenueModel, costs } = scenario;
 
-  // ── 1. USER BREAKDOWN ──
-  const paidUsers = Math.round(metrics.totalUsers * (metrics.conversionRate / 100));
+  const plans = revenueModel.plans || [];
+
+  // ── 1. USER BREAKDOWN & REVENUE ──
+  let paidUsers = 0;
+  let mrr = 0;
+
+  if (plans.length > 0) {
+    plans.forEach(plan => {
+      const planPaid = Math.round(metrics.totalUsers * ((plan.conversionRate || 0) / 100));
+      paidUsers += planPaid;
+      mrr += planPaid * (plan.price || 0);
+    });
+  } else {
+    paidUsers = Math.round(metrics.totalUsers * ((metrics.conversionRate || 0) / 100));
+    mrr = paidUsers * (revenueModel.avgTicketSize || 0);
+  }
+
+  const avgTicketSize = paidUsers > 0 ? mrr / paidUsers : 0;
+  const effectiveConversionRate = metrics.totalUsers > 0 ? (paidUsers / metrics.totalUsers) * 100 : 0;
+
   const freeUsers = metrics.totalUsers - paidUsers;
   const newMonthlyUsers = Math.round(metrics.totalUsers * (metrics.monthlyGrowthRate / 100));
   const churnedMonthlyUsers = Math.round(paidUsers * (metrics.monthlyChurn / 100));
   const netNewUsers = newMonthlyUsers - churnedMonthlyUsers;
 
-  // ── 2. REVENUE ──
-  const mrr = paidUsers * revenueModel.avgTicketSize;
   const arr = mrr * 12;
   const grossRevenue = mrr;
   const platformFees = grossRevenue * (revenueModel.platformFee / 100);
@@ -31,7 +47,7 @@ export const calculateEconomics = (scenario) => {
   // Churned MRR
   const churnedMrr = mrr * (metrics.monthlyChurn / 100);
   // Net New MRR
-  const netNewMrr = (newMonthlyUsers * (metrics.conversionRate / 100) * revenueModel.avgTicketSize) + expansionMrr - churnedMrr;
+  const netNewMrr = (newMonthlyUsers * (effectiveConversionRate / 100) * avgTicketSize) + expansionMrr - churnedMrr;
 
   // ── 3. COSTS ──
   const freeUserCosts = freeUsers * costs.freeUserCost;
@@ -51,13 +67,13 @@ export const calculateEconomics = (scenario) => {
 
   // ── 5. SAAS METRICS ──
   const churnDecimal = metrics.monthlyChurn / 100;
-  const ltv = churnDecimal > 0 ? (revenueModel.avgTicketSize / churnDecimal) : 0;
-  const cac = paidUsers > 0 ? (marketingBurn / (newMonthlyUsers * (metrics.conversionRate / 100) || 1)) : 0;
+  const ltv = churnDecimal > 0 ? (avgTicketSize / churnDecimal) : 0;
+  const cac = paidUsers > 0 ? (marketingBurn / (newMonthlyUsers * (effectiveConversionRate / 100) || 1)) : 0;
   const ltvCacRatio = cac > 0 ? ltv / cac : 0;
-  const paybackPeriod = (revenueModel.avgTicketSize > 0 && cac > 0) ? (cac / revenueModel.avgTicketSize) : Infinity;
+  const paybackPeriod = (avgTicketSize > 0 && cac > 0) ? (cac / avgTicketSize) : Infinity;
 
   // Quick Ratio = (New MRR + Expansion MRR) / Churned MRR  — measures growth vs. churn
-  const newMrrFromGrowth = newMonthlyUsers * (metrics.conversionRate / 100) * revenueModel.avgTicketSize;
+  const newMrrFromGrowth = newMonthlyUsers * (effectiveConversionRate / 100) * avgTicketSize;
   const quickRatio = churnedMrr > 0 ? ((newMrrFromGrowth + expansionMrr) / churnedMrr) : (newMrrFromGrowth > 0 ? 999 : 0);
 
   // NRR (Net Revenue Retention) = (MRR + Expansion - Churn) / MRR * 100
@@ -70,7 +86,7 @@ export const calculateEconomics = (scenario) => {
   const arpu = paidUsers > 0 ? mrr / paidUsers : 0;
 
   // ── 6. BREAK-EVEN ──
-  const contributionMarginPerUser = revenueModel.avgTicketSize * (1 - revenueModel.platformFee / 100) - costs.paidUserCost;
+  const contributionMarginPerUser = avgTicketSize * (1 - revenueModel.platformFee / 100) - costs.paidUserCost;
   const totalFixedCosts = costs.fixedMonthlyCosts + costs.infrastructureCost + marketingBurn + supportCosts + rdCosts;
   const requiredUsers = contributionMarginPerUser > 0 ? totalFixedCosts / contributionMarginPerUser : Infinity;
 
@@ -86,13 +102,26 @@ export const calculateEconomics = (scenario) => {
 
 export const applyFragility = (scenario, modifiers) => {
   const cloned = JSON.parse(JSON.stringify(scenario));
-  cloned.metrics.monthlyChurn += modifiers.churnDelta || 0;
-  cloned.metrics.conversionRate = Math.max(0, cloned.metrics.conversionRate + (modifiers.convDelta || 0));
   
+  // 1. Churn Modifier
+  cloned.metrics.monthlyChurn = Math.max(0, cloned.metrics.monthlyChurn + (modifiers.churnDelta || 0));
+  
+  // 2. Conversion Modifier - Apply to all plans if they exist, otherwise to root metric
+  if (cloned.revenueModel.plans && cloned.revenueModel.plans.length > 0) {
+    cloned.revenueModel.plans = cloned.revenueModel.plans.map(plan => ({
+      ...plan,
+      conversionRate: Math.max(0, plan.conversionRate + (modifiers.convDelta || 0))
+    }));
+  } else {
+    cloned.metrics.conversionRate = Math.max(0, cloned.metrics.conversionRate + (modifiers.convDelta || 0));
+  }
+  
+  // 3. Cost Multiplier
   const costMultiplier = 1 + (modifiers.costDelta || 0) / 100;
   cloned.costs.freeUserCost *= costMultiplier;
   cloned.costs.paidUserCost *= costMultiplier;
   cloned.costs.infrastructureCost *= costMultiplier;
+  cloned.costs.fixedMonthlyCosts *= costMultiplier;
   
   return cloned;
 };
