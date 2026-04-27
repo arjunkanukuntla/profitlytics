@@ -33,14 +33,15 @@ export const useScenarios = () => {
   const [scenarios, setScenarios] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [DEFAULT_SCENARIO];
+      const parsed = saved ? JSON.parse(saved) : [DEFAULT_SCENARIO];
+      return (Array.isArray(parsed) && parsed.length > 0) ? parsed : [DEFAULT_SCENARIO];
     } catch (e) {
       console.error("Error loading scenarios:", e);
       return [DEFAULT_SCENARIO];
     }
   });
   
-  const [activeId, setActiveId] = useState('baseline');
+  const [activeId, setActiveId] = useState(() => scenarios[0]?.id || 'baseline');
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(scenarios));

@@ -31,10 +31,18 @@ const AdvancedApp = ({ onBack }) => {
   } = useScenarios();
 
   if (!activeScenario || !activeScenario.metrics || !activeScenario.revenueModel) {
+    const handleReset = () => {
+      localStorage.removeItem('profitlytics_v2_scenarios');
+      window.location.reload();
+    };
+
     return (
-      <div style={{ color: 'white', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: '20px' }}>
-        <p>No active scenario found or data is loading...</p>
-        <button onClick={onBack} className="mode-btn">Return to Simple Mode</button>
+      <div style={{ color: 'white', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: '20px', textAlign: 'center', padding: '20px' }}>
+        <p style={{ fontSize: '1.2rem', fontWeight: '600' }}>Scenario data is missing or corrupted.</p>
+        <div style={{ display: 'flex', gap: '15px' }}>
+          <button onClick={onBack} className="mode-btn" style={{ padding: '10px 20px' }}>Return to Simple Mode</button>
+          <button onClick={handleReset} className="mode-btn" style={{ padding: '10px 20px', background: 'var(--error-color)', color: 'white' }}>Reset Advanced Data</button>
+        </div>
       </div>
     );
   }
