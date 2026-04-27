@@ -554,7 +554,10 @@ const App = () => {
   };
 
   return (
-    <div className={`dashboard ${isSimulatorMode ? 'simulator-active' : ''}`}>
+    isAdvancedMode ? (
+      <AdvancedApp onBack={() => setIsAdvancedMode(false)} />
+    ) : (
+      <div className={`dashboard ${isSimulatorMode ? 'simulator-active' : ''}`}>
       <aside className="card inputs-sidebar" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
           <Calculator className="text-secondary" size={24} />
@@ -1299,6 +1302,7 @@ const App = () => {
         )}
       </main>
     </div>
+    )
   );
 };
 
