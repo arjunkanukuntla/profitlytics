@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Target, AlertTriangle } from 'lucide-react';
 import { useScenarios } from './store/useScenarios';
 import { Sidebar } from './components/Sidebar';
 import { DashboardCards } from './components/DashboardCards';
@@ -7,166 +8,192 @@ import { RunwayEstimator } from './components/RunwayEstimator';
 import { FragilitySimulator } from './components/FragilitySimulator';
 import { ScenarioComparison } from './components/ScenarioComparison';
 import { RevenueBreakdown } from './components/RevenueBreakdown';
+import { TimelineChart } from './components/TimelineChart';
 import { calculateEconomics } from './utils/calculations';
+import { CURRENCIES, getCurrencyByCode, formatMoney } from './utils/currencies';
 
-const CURRENCIES = [
-  { code: 'USD', symbol: '$' },
-  { code: 'INR', symbol: '₹' },
-  { code: 'EUR', symbol: '€' },
-  { code: 'GBP', symbol: '£' },
-  { code: 'AUD', symbol: 'A$' },
-  { code: 'CAD', symbol: 'C$' },
-  { code: 'JPY', symbol: '¥' },
-  { code: 'SGD', symbol: 'S$' },
-];
+const AdvancedApp = ({ onBack, v1Data }) => {
+  const [currencyCode, setCurrencyCode] = useState(() => v1Data?.currencyCode || v1Data?.currency?.code || 'USD');
+  const currency = getCurrencyByCode(currencyCode);
 
-const AdvancedApp = ({ onBack }) => {
-  const [currency, setCurrency] = useState(CURRENCIES[0]);
-  
   const {
     scenarios,
     activeId,
     setActiveId,
     activeScenario,
-    baselineScenario,
     updateScenario,
     cloneScenario,
     deleteScenario,
-    saveAsBaseline
-  } = useScenarios();
+    saveAsBaseline,
+    resetToBaseline,
+    importV1Data,
+    addPresetScenario,
+    replaceAllScenarios,
+    presets,
+  } = useScenarios(v1Data);
 
   if (!activeScenario || !activeScenario.metrics || !activeScenario.revenueModel) {
     const handleReset = () => {
-      localStorage.removeItem('profitlytics_v2_scenarios');
+      localStorage.removeItem('profitlytics_v2_clean_scenarios');
       window.location.reload();
     };
-
     return (
-      <div style={{ color: 'white', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: '20px', textAlign: 'center', padding: '20px' }}>
-        <p style={{ fontSize: '1.2rem', fontWeight: '600' }}>Scenario data is missing or corrupted.</p>
-        <div style={{ display: 'flex', gap: '15px' }}>
-          <button onClick={onBack} className="mode-btn" style={{ padding: '10px 20px' }}>Return to Simple Mode</button>
-          <button onClick={handleReset} className="mode-btn" style={{ padding: '10px 20px', background: 'var(--error-color)', color: 'white' }}>Reset Advanced Data</button>
+      <div className="v2-error-state">
+        <p>Scenario data is missing or unreadable.</p>
+        <div className="seo-cta-row">
+          <button type="button" onClick={onBack} className="seo-btn-secondary">
+            Return to Simple Mode
+          </button>
+          <button type="button" onClick={handleReset} className="seo-btn-primary">
+            Reset V2 Scenarios
+          </button>
         </div>
       </div>
     );
   }
 
-  try {
-    const activeCalc = calculateEconomics(activeScenario);
+  const activeCalc = calculateEconomics(activeScenario);
 
-    return (
-      <div className="dashboard">
-        <Sidebar 
-          scenarios={scenarios}
-          activeId={activeId}
-          setActiveId={setActiveId}
-          activeScenario={activeScenario}
-          updateScenario={updateScenario}
-          cloneScenario={cloneScenario}
-          deleteScenario={deleteScenario}
-          saveAsBaseline={saveAsBaseline}
-          onBack={onBack}
-        />
-        
-        <main className="main-content" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '-10px' }}>
-            <select 
-              value={currency.code}
-              onChange={(e) => setCurrency(CURRENCIES.find(c => c.code === e.target.value) || CURRENCIES[0])}
-              style={{ padding: '8px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--glass-border)', color: 'white', borderRadius: '6px', outline: 'none', cursor: 'pointer' }}
-            >
-              {CURRENCIES.map(c => (
-                <option key={c.code} value={c.code} style={{ background: '#0b0e14' }}>{c.code} ({c.symbol})</option>
+  return (
+    <div className="dashboard">
+      <Sidebar
+        scenarios={scenarios}
+        activeId={activeId}
+        setActiveId={setActiveId}
+        activeScenario={activeScenario}
+        updateScenario={updateScenario}
+        cloneScenario={cloneScenario}
+        deleteScenario={deleteScenario}
+        saveAsBaseline={saveAsBaseline}
+        onResetToBaseline={resetToBaseline}
+        onBack={onBack}
+        onImportV1={importV1Data}
+        onAddPreset={addPresetScenario}
+        onReplaceAll={replaceAllScenarios}
+        presets={presets}
+        currencySymbol={currency.symbol}
+      />
+
+      <main className="main-content">
+        <div className="v2-top-bar">
+          <div>
+            <h1 className="v2-main-title">{activeScenario.name}</h1>
+            <p className="field-hint">
+              Display symbol only. Changes are saved locally in browser storage and do not overwrite V1 automatically.
+            </p>
+          </div>
+          <div className="v2-currency-pick">
+            <label htmlFor="v2-currency" className="sr-only">Workspace currency</label>
+            <select id="v2-currency" value={currencyCode} onChange={(e) => setCurrencyCode(e.target.value)}>
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} ({c.symbol})
+                </option>
               ))}
             </select>
           </div>
+        </div>
 
-          <DashboardCards calc={activeCalc} currencySymbol={currency.symbol} />
-          
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-            <FunnelView calc={activeCalc} scenario={activeScenario} currencySymbol={currency.symbol} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              <RunwayEstimator calc={activeCalc} currencySymbol={currency.symbol} cashInBank={activeScenario.capital.cashInBank} scenario={activeScenario} />
-            </div>
+        {activeCalc.totalConvWarning && (
+          <div className="inline-warning" role="alert">
+            <AlertTriangle size={15} aria-hidden="true" />
+            <span>Combined plan conversion exceeds 100%. Review your tier conversion rates.</span>
           </div>
+        )}
 
-          <RevenueBreakdown calc={activeCalc} currencySymbol={currency.symbol} />
+        <DashboardCards calc={activeCalc} currencySymbol={currency.symbol} />
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-            <FragilitySimulator scenario={activeScenario} baseCalc={activeCalc} currencySymbol={currency.symbol} />
-            <div className="card" style={{ padding: '24px' }}>
-              <h3 style={{ fontSize: '1rem', marginBottom: '16px' }}>SaaS Health Score</h3>
-              <HealthScore calc={activeCalc} currencySymbol={currency.symbol} />
-            </div>
-          </div>
-
-          <ScenarioComparison scenarios={scenarios} currencySymbol={currency.symbol} />
-        </main>
-      </div>
-    );
-  } catch (error) {
-    console.error("AdvancedApp render error:", error);
-    return (
-      <div style={{ color: 'white', padding: '40px', textAlign: 'center' }}>
-        <h2>Something went wrong in Version 2.</h2>
-        <p>{error.message}</p>
-        <button onClick={onBack} className="mode-btn" style={{ marginTop: '20px' }}>Return to Simple Mode</button>
-      </div>
-    );
-  }
-};
-
-// SaaS Health Score — composite scoring system
-const HealthScore = ({ calc }) => {
-  const scores = [
-    { label: 'LTV/CAC', value: calc.saas.ltvCacRatio, target: 3, max: 10, unit: 'x' },
-    { label: 'Quick Ratio', value: Math.min(calc.saas.quickRatio, 10), target: 4, max: 10, unit: '' },
-    { label: 'NRR', value: calc.saas.nrr, target: 100, max: 150, unit: '%' },
-    { label: 'Gross Margin', value: calc.profitability.grossMargin, target: 70, max: 100, unit: '%' },
-    { label: 'Payback', value: calc.saas.paybackPeriod === Infinity ? 0 : Math.max(0, 24 - calc.saas.paybackPeriod), target: 12, max: 24, unit: 'mo' },
-  ];
-
-  const overallScore = scores.reduce((sum, s) => {
-    const normalized = Math.min(1, s.value / s.target);
-    return sum + normalized * 20; // each metric is 20 points
-  }, 0);
-
-  const grade = overallScore >= 90 ? 'A+' : overallScore >= 80 ? 'A' : overallScore >= 70 ? 'B+' : overallScore >= 60 ? 'B' : overallScore >= 50 ? 'C' : 'D';
-  const gradeColor = overallScore >= 70 ? '#10b981' : overallScore >= 50 ? '#f59e0b' : '#ef4444';
-
-  return (
-    <div>
-      <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-        <div style={{ fontSize: '3rem', fontWeight: '900', color: gradeColor }}>{grade}</div>
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{Math.round(overallScore)}/100 Overall Score</div>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        {scores.map((s, i) => {
-          const pct = Math.min(100, (s.value / s.max) * 100);
-          const isGood = s.value >= s.target;
-          return (
-            <div key={i}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: '3px' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>{s.label}</span>
-                <span style={{ fontWeight: '700', color: isGood ? '#10b981' : '#f59e0b' }}>
-                  {s.label === 'Payback' ? `${calc.saas.paybackPeriod === Infinity ? '∞' : calc.saas.paybackPeriod.toFixed(1)}mo` : `${typeof s.value === 'number' ? s.value.toFixed(1) : s.value}${s.unit}`}
+        {activeCalc.targetGoal && (
+          <div className={`card goal-strip ${!activeCalc.targetGoal.possible ? 'card-accent-neg' : activeCalc.targetGoal.alreadyMet || activeCalc.profitability.profit >= activeCalc.targetGoal.targetProfit ? 'card-accent-pos' : 'card-accent-info'}`}>
+            <div className="goal-block">
+              <div className="panel-heading-row">
+                <Target
+                  size={16}
+                  className={!activeCalc.targetGoal.possible ? 'text-error' : activeCalc.targetGoal.alreadyMet || activeCalc.profitability.profit >= activeCalc.targetGoal.targetProfit ? 'text-success' : 'accent-icon'}
+                  aria-hidden="true"
+                />
+                <h2 className="panel-heading">Target Profit: {formatMoney(activeCalc.targetGoal.targetProfit, currency.symbol)}/mo</h2>
+                <span className={`status-tag ${!activeCalc.targetGoal.possible ? 'neg' : activeCalc.targetGoal.alreadyMet || activeCalc.profitability.profit >= activeCalc.targetGoal.targetProfit ? 'pos' : 'warn'}`}>
+                  {!activeCalc.targetGoal.possible ? 'Unreachable' : activeCalc.targetGoal.alreadyMet || activeCalc.profitability.profit >= activeCalc.targetGoal.targetProfit ? 'Hit' : 'In progress'}
                 </span>
               </div>
-              <div style={{ height: '4px', background: 'rgba(255,255,255,0.05)', borderRadius: '2px' }}>
-                <div style={{ 
-                  width: `${Math.max(2, pct)}%`, 
-                  height: '100%', 
-                  background: isGood ? '#10b981' : '#f59e0b', 
-                  borderRadius: '2px',
-                  transition: 'width 0.5s ease'
-                }}></div>
+              <p className="goal-text tabular-nums">
+                {activeCalc.targetGoal.alreadyMet
+                  ? 'Current non-subscription revenue already covers this target.'
+                  : !activeCalc.targetGoal.possible
+                    ? 'Unreachable within the current audience size or margin structure.'
+                    : `Requires ${activeCalc.targetGoal.users.toLocaleString()} paid users (${activeCalc.targetGoal.conversion.toFixed(2)}% of total audience).`}
+              </p>
+            </div>
+          </div>
+        )}
+
+        <TimelineChart scenario={activeScenario} currencyCode={currency.code} currencySymbol={currency.symbol} />
+
+        <div className="v2-two-col">
+          <FunnelView calc={activeCalc} scenario={activeScenario} currencySymbol={currency.symbol} />
+          <RunwayEstimator calc={activeCalc} currencySymbol={currency.symbol} scenario={activeScenario} />
+        </div>
+
+        <RevenueBreakdown calc={activeCalc} currencySymbol={currency.symbol} />
+
+        <div className="v2-two-col">
+          <FragilitySimulator scenario={activeScenario} baseCalc={activeCalc} currencySymbol={currency.symbol} />
+          <HealthScore calc={activeCalc} />
+        </div>
+
+        <ScenarioComparison scenarios={scenarios} currencySymbol={currency.symbol} />
+      </main>
+    </div>
+  );
+};
+
+const HealthScore = ({ calc }) => {
+  const ltvCac = calc.saas.ltvCacRatio ?? 0;
+  const paybackVal = calc.saas.paybackPeriod === Infinity ? 0 : Math.max(0, 24 - calc.saas.paybackPeriod);
+  const scores = [
+    { label: 'Margin LTV/CAC', value: ltvCac, display: calc.saas.ltvCacRatio === null ? 'N/A' : `${ltvCac.toFixed(1)}x`, target: 3, max: 10 },
+    { label: 'Quick Ratio', value: Math.min(calc.saas.quickRatio, 10), display: calc.saas.quickRatio >= 100 ? 'Inf' : calc.saas.quickRatio.toFixed(1), target: 4, max: 10 },
+    { label: 'NRR', value: calc.saas.nrr, display: `${calc.saas.nrr.toFixed(0)}%`, target: 100, max: 150 },
+    { label: 'Gross Margin', value: Math.max(0, calc.profitability.grossMargin), display: `${calc.profitability.grossMargin.toFixed(1)}%`, target: 70, max: 100 },
+    { label: 'Margin Payback', value: paybackVal, display: calc.saas.paybackPeriod === Infinity ? 'N/A' : `${calc.saas.paybackPeriod.toFixed(1)} mo`, target: 12, max: 24 },
+  ];
+
+  const overallScore = scores.reduce((sum, s) => sum + Math.min(1, s.value / s.target) * 20, 0);
+  const grade = overallScore >= 90 ? 'A+' : overallScore >= 80 ? 'A' : overallScore >= 70 ? 'B+' : overallScore >= 60 ? 'B' : overallScore >= 50 ? 'C' : 'D';
+  const gradeColor = overallScore >= 70 ? '#34d399' : overallScore >= 50 ? '#fbbf24' : '#f87171';
+  const gradeTone = overallScore >= 70 ? 'card-accent-pos' : overallScore >= 50 ? 'card-accent-warn' : 'card-accent-neg';
+
+  return (
+    <section className={`card v2-panel ${gradeTone}`}>
+      <div className="v2-panel-header">
+        <h3 className="v2-panel-title">Planning Health Scorecard</h3>
+        <span className="field-hint">Indicative targets</span>
+      </div>
+      <div className="health-summary tabular-nums">
+        <span className="health-grade" style={{ color: gradeColor }}>{grade}</span>
+        <span className="field-hint">{Math.round(overallScore)}/100 against standard planning thresholds</span>
+      </div>
+      <div className="burn-bars tabular-nums">
+        {scores.map((s) => {
+          const pct = Math.min(100, Math.max(2, (s.value / s.max) * 100));
+          const ratio = s.target > 0 ? s.value / s.target : 0;
+          const statusCls = ratio >= 1 ? 'text-success' : ratio >= 0.6 ? 'text-warning' : 'text-error';
+          const barColor = ratio >= 1 ? '#10b981' : ratio >= 0.6 ? '#f59e0b' : '#ef4444';
+          return (
+            <div key={s.label} className="burn-bar-item">
+              <div className="burn-bar-label">
+                <span>{s.label}</span>
+                <strong className={statusCls}>{s.display}</strong>
+              </div>
+              <div className="burn-track">
+                <div className="burn-fill" style={{ width: `${pct}%`, background: barColor }} />
               </div>
             </div>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 };
 

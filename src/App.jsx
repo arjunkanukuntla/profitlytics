@@ -1,1308 +1,1872 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import AdvancedApp from './AdvancedApp.jsx';
-import { 
-  BarChart3, 
-  TrendingUp, 
-  Calculator, 
-  Users, 
-  CreditCard,
-  Target,
+import { ProfitlyticsLogo } from './components/ProfitlyticsLogo.jsx';
+import {
+  BarChart3,
+  Calculator,
   Plus,
   Trash2,
-  Settings,
-  DollarSign,
-  Zap,
-  Lightbulb,
-  AlertTriangle,
-  ShieldAlert,
   ArrowLeft,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Share2,
+  Download,
+  Upload,
+  RotateCcw,
+  Check,
+  AlertTriangle,
+  Target,
+  TrendingUp,
+  TrendingDown,
+  ShieldAlert,
+  Lightbulb,
+  DollarSign,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   Chart as ChartJS,
   CategoryScale,
   LinearScale,
   BarElement,
-  Title,
   Tooltip,
   Legend,
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
+import {
+  CURRENCIES,
+  FEE_PRESETS,
+  UNIT_EXAMPLES,
+  V1_QUICK_PRESETS,
+  DEFAULT_V1_STATE,
+  getCurrencyByCode,
+  convertCurrency,
+  formatMoney,
+  formatCompactMoney,
+} from './utils/currencies.js';
+import { calculateV1 } from './utils/v1Engine.js';
+import {
+  encodeStateToHash,
+  decodeStateFromSearch,
+  downloadFile,
+  buildV1Csv,
+} from './utils/shareState.js';
+
+ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
+
+const STORAGE_KEY = 'profitlytics_data';
+
+function mergeSavedV1(raw) {
+  if (!raw || typeof raw !== 'object') return structuredClone(DEFAULT_V1_STATE);
+  const base = structuredClone(DEFAULT_V1_STATE);
+
+  // Support legacy saved currency object ({ code: 'INR' }) or new currencyCode string.
+  if (typeof raw.currencyCode === 'string') base.currencyCode = raw.currencyCode;
+  else if (raw.currency?.code) base.currencyCode = raw.currency.code;
+  if (typeof raw.targetCurrencyCode === 'string') base.targetCurrencyCode = raw.targetCurrencyCode;
+
+  if (raw.mode === 'total' || raw.mode === 'paid') base.mode = raw.mode;
+  if (raw.totalUsers !== undefined) base.totalUsers = Math.max(0, Number(raw.totalUsers) || 0);
+  if (raw.unitType && UNIT_EXAMPLES.some((u) => u.id === raw.unitType)) base.unitType = raw.unitType;
+  if (raw.unitCost !== undefined) base.unitCost = Math.max(0, Number(raw.unitCost) || 0);
+  if (raw.isBaselineCostsForAll !== undefined) base.isBaselineCostsForAll = Boolean(raw.isBaselineCostsForAll);
+  if (raw.freeUsage !== undefined) base.freeUsage = Math.max(0, Number(raw.freeUsage) || 0);
+  if (raw.freeCadence) base.freeCadence = raw.freeCadence;
+  if (raw.freeModel) base.freeModel = raw.freeModel;
+  if (raw.activeFreePct !== undefined) base.activeFreePct = Math.min(100, Math.max(0, Number(raw.activeFreePct) || 0));
+  if (raw.newSignupsPct !== undefined) base.newSignupsPct = Math.min(100, Math.max(0, Number(raw.newSignupsPct) || 0));
+  if (raw.trialDays !== undefined) base.trialDays = Math.max(1, Number(raw.trialDays) || 14);
+  if (raw.commissionName) base.commissionName = raw.commissionName;
+  if (raw.commissionRate !== undefined) base.commissionRate = Math.max(0, Number(raw.commissionRate) || 0);
+  if (raw.flatFeePerTxn !== undefined) base.flatFeePerTxn = Math.max(0, Number(raw.flatFeePerTxn) || 0);
+  if (raw.isCustomCommission !== undefined) base.isCustomCommission = Boolean(raw.isCustomCommission);
+  if (raw.taxMode === 'inclusive' || raw.taxMode === 'exclusive') base.taxMode = raw.taxMode;
+  if (raw.taxRatePct !== undefined) base.taxRatePct = Math.max(0, Number(raw.taxRatePct) || 0);
+  if (raw.targetProfit !== undefined) base.targetProfit = Math.max(0, Number(raw.targetProfit) || 0);
+  if (raw.churnRate !== undefined) base.churnRate = Math.max(0, Number(raw.churnRate) || 0);
+  if (raw.cac !== undefined) base.cac = Math.max(0, Number(raw.cac) || 0);
+
+  if (raw.expenses && typeof raw.expenses === 'object') {
+    if (raw.expenses.marketing !== undefined) base.expenses.marketing = Math.max(0, Number(raw.expenses.marketing) || 0);
+    if (raw.expenses.other !== undefined) base.expenses.other = Math.max(0, Number(raw.expenses.other) || 0);
+  }
+
+  if (raw.adModel && typeof raw.adModel === 'object') {
+    base.adModel = {
+      enabled: Boolean(raw.adModel.enabled),
+      adEligiblePct: raw.adModel.adEligiblePct !== undefined ? Math.min(100, Math.max(0, Number(raw.adModel.adEligiblePct) || 0)) : 100,
+      impressionsPerUser: raw.adModel.impressionsPerUser !== undefined ? Math.max(0, Number(raw.adModel.impressionsPerUser) || 0) : 20,
+      rpm: raw.adModel.rpm !== undefined ? Math.max(0, Number(raw.adModel.rpm) || 0) : 0,
+      fillRatePct: raw.adModel.fillRatePct !== undefined ? Math.min(100, Math.max(0, Number(raw.adModel.fillRatePct) || 0)) : 85,
+      sponsorshipMonthly: raw.adModel.sponsorshipMonthly !== undefined ? Math.max(0, Number(raw.adModel.sponsorshipMonthly) || 0) : 0,
+    };
+  }
+
+  if (Array.isArray(raw.plans) && raw.plans.length > 0) {
+    base.plans = raw.plans.map((p, idx) => ({
+      id: p.id ?? idx + 1,
+      name: typeof p.name === 'string' && p.name.trim() ? p.name : `Tier ${idx + 1}`,
+      price: Math.max(0, Number(p.price) || 0),
+      conversionRate: Math.max(0, Number(p.conversionRate) || 0),
+      usage: Math.max(0, Number(p.usage) || 0),
+      paidUsers: Math.round(base.totalUsers * ((Math.max(0, Number(p.conversionRate) || 0)) / 100)),
+      annualSharePct: Math.min(100, Math.max(0, Number(p.annualSharePct) || 0)),
+      annualDiscountPct: Math.min(90, Math.max(0, Number(p.annualDiscountPct) || 0)),
+    }));
+  }
+
+  return base;
+}
+
+const Accordion = ({ id, title, badge, defaultOpen = false, children }) => {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="calc-section">
+      <button
+        type="button"
+        className="calc-section-toggle"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="calc-section-title">
+          {title}
+          {badge && <span className="calc-section-badge">{badge}</span>}
+        </span>
+        {open ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+      </button>
+      {open && (
+        <div id={id} className="calc-section-body">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+};
 
 const ProfitGauge = ({ margin }) => {
   const normalizedMargin = Math.min(Math.max(margin, -100), 100);
-  const rotation = (normalizedMargin / 100) * 90; // -90 to 90 degrees
-  
+  const rotation = (normalizedMargin / 100) * 90;
+  const pctFill = (normalizedMargin + 100) / 200;
+  const strokeColor = margin >= 15 ? '#10b981' : margin >= 0 ? '#f59e0b' : '#ef4444';
+
   return (
-    <div style={{ position: 'relative', width: '100%', height: '120px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-      <svg width="200" height="100" viewBox="0 0 200 100">
-        <path d="M20,100 A80,80 0 0,1 180,100" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="12" strokeLinecap="round" />
-        <path d="M20,100 A80,80 0 0,1 180,100" fill="none" 
-          stroke={margin >= 0 ? '#10b981' : '#ef4444'} 
-          strokeWidth="12" 
+    <div className="gauge-wrap">
+      <svg width="200" height="106" viewBox="0 0 200 106" aria-hidden="true">
+        <path d="M20,96 A80,80 0 0,1 180,96" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="12" strokeLinecap="round" />
+        <path
+          d="M20,96 A80,80 0 0,1 180,96"
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="12"
           strokeLinecap="round"
           strokeDasharray="251.2"
-          strokeDashoffset={251.2 * (1 - (Math.abs(rotation + 90) / 180))}
+          strokeDashoffset={251.2 * (1 - pctFill)}
         />
-        <line x1="100" y1="100" x2={100 + 70 * Math.cos((rotation - 90) * Math.PI / 180)} y2={100 + 70 * Math.sin((rotation - 90) * Math.PI / 180)} 
-          stroke="white" strokeWidth="3" strokeLinecap="round" />
-        <circle cx="100" cy="100" r="5" fill="white" />
+        <line
+          x1="100"
+          y1="96"
+          x2={100 + 66 * Math.cos(((rotation - 90) * Math.PI) / 180)}
+          y2={96 + 66 * Math.sin(((rotation - 90) * Math.PI) / 180)}
+          stroke="#f8fafc"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <circle cx="100" cy="96" r="5" fill="#f8fafc" />
       </svg>
-      <div style={{ marginTop: '-20px', textAlign: 'center' }}>
-        <div style={{ fontSize: '1.5rem', fontWeight: '900', color: margin >= 0 ? '#10b981' : '#ef4444' }}>{margin.toFixed(1)}%</div>
-        <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px' }}>Net Margin</div>
+      <div className="gauge-readout">
+        <div className="gauge-value tabular-nums" style={{ color: strokeColor }}>
+          {margin.toFixed(1)}%
+        </div>
+        <div className="stat-label">Net Margin</div>
       </div>
     </div>
   );
 };
 
 const ConversionFunnel = ({ total, free, paid }) => {
-  const paidPercent = total > 0 ? (paid / total * 100).toFixed(1) : 0;
+  const paidPercent = total > 0 ? ((paid / total) * 100).toFixed(1) : '0.0';
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px 0' }}>
-      <div style={{ height: '40px', background: 'rgba(99, 102, 241, 0.2)', borderRadius: '8px', display: 'flex', alignItems: 'center', padding: '0 15px', border: '1px solid rgba(99, 102, 241, 0.3)' }}>
-        <div style={{ flex: 1, fontSize: '0.75rem', fontWeight: '600' }}>TOTAL AUDIENCE</div>
-        <div style={{ fontWeight: '800' }}>{Math.round(total).toLocaleString()}</div>
+    <div className="funnel-mini">
+      <div className="funnel-step funnel-step-total">
+        <span>Total Audience</span>
+        <strong className="tabular-nums">{Math.round(total).toLocaleString()}</strong>
       </div>
-      <div style={{ alignSelf: 'center', borderLeft: '1px dashed var(--glass-border)', height: '10px' }}></div>
-      <div style={{ height: '40px', background: 'rgba(255, 255, 255, 0.05)', borderRadius: '8px', display: 'flex', alignItems: 'center', padding: '0 15px', width: '90%', marginLeft: '5%', border: '1px solid var(--glass-border)' }}>
-        <div style={{ flex: 1, fontSize: '0.75rem' }}>FREE USERS</div>
-        <div style={{ fontWeight: '700' }}>{Math.round(free).toLocaleString()}</div>
+      <div className="funnel-step funnel-step-free">
+        <span>Non-Paying Pool</span>
+        <strong className="tabular-nums">{Math.round(free).toLocaleString()}</strong>
       </div>
-      <div style={{ alignSelf: 'center', borderLeft: '1px dashed var(--glass-border)', height: '10px' }}></div>
-      <div style={{ height: '40px', background: 'rgba(16, 185, 129, 0.2)', borderRadius: '8px', display: 'flex', alignItems: 'center', padding: '0 15px', width: '80%', marginLeft: '10%', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-        <div style={{ flex: 1, fontSize: '0.75rem', fontWeight: '600' }}>PAID CUSTOMERS</div>
-        <div style={{ fontWeight: '800' }}>{Math.round(paid).toLocaleString()} ({paidPercent}%)</div>
+      <div className="funnel-step funnel-step-paid">
+        <span>Paid Customers</span>
+        <strong className="tabular-nums">
+          {Math.round(paid).toLocaleString()} ({paidPercent}%)
+        </strong>
       </div>
     </div>
   );
 };
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend
-);
-
-const CURRENCIES = [
-  { code: 'INR', symbol: '₹', label: 'Indian Rupees' },
-  { code: 'USD', symbol: '$', label: 'US Dollars' },
-  { code: 'EUR', symbol: '€', label: 'Euros' },
-  { code: 'GBP', symbol: '£', label: 'British Pounds' },
-  { code: 'AUD', symbol: 'A$', label: 'Australian Dollars' },
-  { code: 'CAD', symbol: 'C$', label: 'Canadian Dollars' },
-  { code: 'JPY', symbol: '¥', label: 'Japanese Yen' },
-  { code: 'CNY', symbol: '¥', label: 'Chinese Yuan' },
-  { code: 'SGD', symbol: 'S$', label: 'Singapore Dollars' },
-  { code: 'AED', symbol: 'د.إ', label: 'UAE Dirham' }
-];
-
-
-const EXCHANGE_RATES = {
-  USD: 1,
-  INR: 94.25,
-  EUR: 0.95,
-  GBP: 0.82,
-  AUD: 1.60,
-  CAD: 1.45,
-  JPY: 160.0,
-  CNY: 7.5,
-  SGD: 1.40,
-  AED: 3.67
-};
-
 const App = () => {
-  const [currency, setCurrency] = useState(CURRENCIES[0]);
-  const [targetCurrency, setTargetCurrency] = useState(CURRENCIES.find(c => c.code === "USD") || CURRENCIES[0]);
+  const [state, setState] = useState(() => {
+    if (typeof window === 'undefined') return structuredClone(DEFAULT_V1_STATE);
+    const fromUrl = decodeStateFromSearch(window.location.search);
+    if (fromUrl) return mergeSavedV1(fromUrl);
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return mergeSavedV1(JSON.parse(saved));
+    } catch {
+      // Fall back to defaults on corrupt storage.
+    }
+    return structuredClone(DEFAULT_V1_STATE);
+  });
 
-  const [mode, setMode] = useState('paid'); // 'total' or 'paid'
-  const [unitCost, setUnitCost] = useState(2.5);
-  const [totalUsers, setTotalUsers] = useState(1000);
-  const [commissionRate, setCommissionRate] = useState(15);
-  const [commissionName, setCommissionName] = useState('PlayStore');
-  const [isCustomCommission, setIsCustomCommission] = useState(false);
-  const [isEditingCustom, setIsEditingCustom] = useState(false);
-  const [freeUsage, setFreeUsage] = useState(1);
-  const [showBreakdown, setShowBreakdown] = useState(false);
-  
-  // Scenario Simulator States
   const [isSimulatorMode, setIsSimulatorMode] = useState(false);
+  const [isAdvancedMetricsOpen, setIsAdvancedMetricsOpen] = useState(false);
+  const [showBreakdown, setShowBreakdown] = useState(true);
+  const [toastMsg, setToastMsg] = useState('');
+  const [importError, setImportError] = useState('');
+  const [expandedAnnualId, setExpandedAnnualId] = useState(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [activePresetId, setActivePresetId] = useState('');
+  const fileInputRef = useRef(null);
+  const exportMenuRef = useRef(null);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') setExportMenuOpen(false);
+    };
+    const onDocClick = (e) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target)) {
+        setExportMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDocClick);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDocClick);
+    };
+  }, []);
+
+  // Scenario Workshop Sliders
   const [simPriceChange, setSimPriceChange] = useState(0);
   const [simConvChange, setSimConvChange] = useState(0);
   const [simChurnChange, setSimChurnChange] = useState(0);
   const [simGrowth, setSimGrowth] = useState(0);
   const [simInfraScale, setSimInfraScale] = useState(0);
   const [simCostReduction, setSimCostReduction] = useState(0);
-  
-  const [plans, setPlans] = useState([
-    { id: 1, name: 'Subscription 1', price: 199, conversionRate: 2, usage: 20, paidUsers: 20 }
-  ]);
 
-  const [expenses, setExpenses] = useState({
-    marketing: 0,
-    other: 0
+  const [isV2Mode, setIsV2Mode] = useState(() => {
+    return typeof window !== 'undefined' && (window.location.hash === '#v2' || window.location.search.includes('v2=true'));
   });
 
-  const [isBaselineCostsForAll, setIsBaselineCostsForAll] = useState(true);
-  const [isAdvancedMode, setIsAdvancedMode] = useState(false);
-  const [churnRate, setChurnRate] = useState(5); // 5% monthly churn
-  const [cac, setCac] = useState(100); // 100 to acquire one user
-
-  // Persistence Logic
   useEffect(() => {
-    const saved = localStorage.getItem('profitlytics_data');
-    if (saved) {
-      const data = JSON.parse(saved);
-      if (data.unitCost) setUnitCost(data.unitCost);
-      if (data.totalUsers) setTotalUsers(data.totalUsers);
-      if (data.commissionRate) setCommissionRate(data.commissionRate);
-      if (data.commissionName) setCommissionName(data.commissionName);
-      if (data.isCustomCommission !== undefined) setIsCustomCommission(data.isCustomCommission);
-      if (data.freeUsage) setFreeUsage(data.freeUsage);
-      if (data.plans) setPlans(data.plans);
-      if (data.expenses) setExpenses(data.expenses);
-      if (data.churnRate) setChurnRate(data.churnRate);
-      if (data.cac) setCac(data.cac);
-      if (data.isBaselineCostsForAll !== undefined) setIsBaselineCostsForAll(data.isBaselineCostsForAll);
-    }
+    const handleHash = () => {
+      setIsV2Mode(window.location.hash === '#v2' || window.location.search.includes('v2=true'));
+    };
+    window.addEventListener('hashchange', handleHash);
+    return () => window.removeEventListener('hashchange', handleHash);
   }, []);
 
+  // Persist every field including intentional 0 values (keep legacy currency object for V2 compat).
   useEffect(() => {
-    const data = {
-      unitCost, totalUsers, commissionRate, commissionName, isCustomCommission, 
-      freeUsage, plans, expenses, churnRate, cac, isBaselineCostsForAll
-    };
-    localStorage.setItem('profitlytics_data', JSON.stringify(data));
-  }, [unitCost, totalUsers, commissionRate, commissionName, isCustomCommission, freeUsage, plans, expenses, churnRate, cac, isBaselineCostsForAll, currency]);
+    try {
+      const cur = getCurrencyByCode(state.currencyCode);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, currency: cur }));
+    } catch {
+      // Ignore storage errors in private browsing.
+    }
+  }, [state]);
 
-  const updateAllPlansForTotalUsers = (newTotal) => {
-    setPlans(prev => prev.map(plan => ({
-      ...plan,
-      paidUsers: Math.round(newTotal * (plan.conversionRate / 100))
-    })));
+  const showNotice = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg((prev) => (prev === msg ? '' : prev)), 2600);
   };
 
-  const handleTotalUsersChange = (e) => {
-    const val = Math.max(0, parseFloat(e.target.value) || 0);
-    setTotalUsers(val);
-    // SCALE ALL PLANS based on their conversion rate
-    setPlans(prev => prev.map(plan => ({
-      ...plan,
-      paidUsers: Math.round(val * (plan.conversionRate / 100))
-    })));
+  const currency = getCurrencyByCode(state.currencyCode);
+  const targetCurrency = getCurrencyByCode(state.targetCurrencyCode);
+  const unitMeta = UNIT_EXAMPLES.find((u) => u.id === state.unitType) || UNIT_EXAMPLES[0];
+
+  const applyQuickPreset = (preset) => {
+    setState(mergeSavedV1({ ...structuredClone(DEFAULT_V1_STATE), ...preset.state }));
+    setActivePresetId(preset.id);
+    showNotice(`Loaded ${preset.label} example`);
+  };
+
+  const updateField = (field, value) => {
+    setState((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const updateExpense = (field, value) => {
+    setState((prev) => ({ ...prev, expenses: { ...prev.expenses, [field]: Math.max(0, Number(value) || 0) } }));
+  };
+
+  const updateAd = (field, value) => {
+    setState((prev) => ({ ...prev, adModel: { ...prev.adModel, [field]: value } }));
+  };
+
+  const handleTotalUsersChange = (val) => {
+    const total = Math.max(0, parseFloat(val) || 0);
+    setState((prev) => ({
+      ...prev,
+      totalUsers: total,
+      plans: prev.plans.map((plan) => ({
+        ...plan,
+        paidUsers: Math.round(total * ((Number(plan.conversionRate) || 0) / 100)),
+      })),
+    }));
   };
 
   const handlePlanChange = (id, field, value) => {
-    setPlans(prev => prev.map(plan => {
-      if (plan.id === id) {
-        // HACK/FIX: Force all numeric plan updates to be non-negative
-        const numericFields = ['price', 'usage', 'conversionRate', 'paidUsers'];
-        const sanitizedValue = numericFields.includes(field) ? Math.max(0, parseFloat(value) || 0) : value;
-        
-        const updatedPlan = { ...plan, [field]: sanitizedValue };
-        
-        // Sync logic for paidUsers and conversionRate within the plan
+    setState((prev) => ({
+      ...prev,
+      plans: prev.plans.map((plan) => {
+        if (plan.id !== id) return plan;
+        if (field === 'name') return { ...plan, name: value };
+        const num = Math.max(0, parseFloat(value) || 0);
+        const updated = { ...plan, [field]: num };
         if (field === 'conversionRate') {
-          updatedPlan.paidUsers = Math.round(totalUsers * (parseFloat(sanitizedValue) / 100)) || 0;
+          updated.paidUsers = Math.round(prev.totalUsers * (num / 100));
         } else if (field === 'paidUsers') {
-          updatedPlan.conversionRate = totalUsers > 0 ? (parseFloat(sanitizedValue) / totalUsers) * 100 : 0;
+          updated.conversionRate = prev.totalUsers > 0 ? (num / prev.totalUsers) * 100 : 0;
         }
-        return updatedPlan;
-      }
-      return plan;
+        return updated;
+      }),
     }));
   };
 
   const addPlan = () => {
-    const newId = plans.length > 0 ? Math.max(...plans.map(p => p.id)) + 1 : 1;
-    setPlans([...plans, { 
-      id: newId, 
-      name: `Subscription ${newId}`, 
-      price: 499, 
-      conversionRate: 1, 
-      usage: 50, 
-      paidUsers: Math.round(totalUsers * 0.01) 
-    }]);
+    setState((prev) => {
+      const nextId = prev.plans.length > 0 ? Math.max(...prev.plans.map((p) => Number(p.id) || 0)) + 1 : 1;
+      return {
+        ...prev,
+        plans: [
+          ...prev.plans,
+          {
+            id: nextId,
+            name: `Tier ${nextId}`,
+            price: currency.code === 'INR' ? 499 : 49,
+            conversionRate: 1,
+            usage: 50,
+            paidUsers: Math.round(prev.totalUsers * 0.01),
+            annualSharePct: 0,
+            annualDiscountPct: 20,
+          },
+        ],
+      };
+    });
   };
 
   const removePlan = (id) => {
-    if (plans.length > 1) {
-      setPlans(plans.filter(p => p.id !== id));
+    setState((prev) => {
+      if (prev.plans.length <= 1) return prev;
+      return { ...prev, plans: prev.plans.filter((p) => p.id !== id) };
+    });
+  };
+
+  const handlePresetChange = (val) => {
+    if (val === 'custom') {
+      setState((prev) => ({ ...prev, isCustomCommission: true, commissionName: 'Custom' }));
+      return;
+    }
+    const preset = FEE_PRESETS.find((p) => p.id === val);
+    if (!preset) return;
+    setState((prev) => ({
+      ...prev,
+      isCustomCommission: false,
+      commissionRate: preset.rate,
+      commissionName: preset.label.split(' (')[0],
+      flatFeePerTxn: preset.useCurrencyFlatFee ? currency.defaultFlatFee : 0,
+    }));
+  };
+
+  const handleShareLink = async () => {
+    const encoded = encodeStateToHash(state);
+    if (!encoded) return showNotice('Could not encode link');
+    const url = `${window.location.origin}/?m=${encoded}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showNotice('Shareable link copied to clipboard');
+    } catch {
+      window.history.replaceState({}, '', `/?m=${encoded}`);
+      showNotice('Link placed in browser address bar');
     }
   };
 
-  const handleExpenseChange = (field, value) => {
-    setExpenses(prev => ({ ...prev, [field]: parseFloat(value) || 0 }));
+  const handleExportCsv = () => {
+    const csv = buildV1Csv(state, financials, currency.code);
+    downloadFile(`profitlytics-${currency.code.toLowerCase()}-model.csv`, csv, 'text/csv;charset=utf-8;');
+    showNotice('CSV summary downloaded');
   };
 
-  const financials = useMemo(() => {
-    if (mode === 'total') {
-      const totalExpenses = expenses.marketing + expenses.other;
-      const opCost = totalUsers * freeUsage * unitCost;
-      const totalCost = opCost + totalExpenses;
-      return { 
-        revenue: 0, 
-        netRevenue: 0,
-        opCost: opCost, 
-        expenses: totalExpenses,
-        totalCost, 
-        profit: -totalCost,
-        margin: 0,
-        commission: 0,
-        freeUsers: totalUsers,
-        totalPaidUsers: 0
-      };
-    }
+  const handleExportJson = () => {
+    downloadFile(`profitlytics-model.json`, JSON.stringify(state, null, 2), 'application/json');
+    showNotice('JSON backup downloaded');
+  };
 
-    let totalRevenue = 0;
-    let totalPaidUsageCost = 0;
-    let totalPaidUsersCount = 0;
-    const planBreakdowns = [];
-
-    plans.forEach(plan => {
-      const pRev = plan.paidUsers * plan.price;
-      const pUsageCost = plan.paidUsers * plan.usage * unitCost;
-      const pComm = pRev * (commissionRate / 100);
-      
-      planBreakdowns.push({
-        id: plan.id,
-        name: plan.name,
-        users: plan.paidUsers,
-        revenue: pRev,
-        cost: pUsageCost + pComm,
-        profit: pRev - (pUsageCost + pComm)
-      });
-
-      totalRevenue += pRev;
-      totalPaidUsageCost += pUsageCost;
-      totalPaidUsersCount += plan.paidUsers;
-    });
-
-    const freeUsersToCharge = isBaselineCostsForAll ? totalUsers : Math.max(0, totalUsers - totalPaidUsersCount);
-    const freeUsageCost = freeUsersToCharge * freeUsage * unitCost;
-    const commission = totalRevenue * (commissionRate / 100);
-    const totalExpenses = expenses.marketing + expenses.other;
-    
-    const operationalCost = totalPaidUsageCost + freeUsageCost + commission;
-    const totalCost = operationalCost + totalExpenses;
-    const profit = totalRevenue - totalCost;
-    const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;
-    const netRevenue = totalRevenue - commission;
-
-    return { 
-      revenue: totalRevenue, 
-      netRevenue,
-      opCost: operationalCost, 
-      expenses: totalExpenses,
-      totalCost, 
-      profit,
-      margin,
-      commission,
-      freeUsers: Math.max(0, totalUsers - totalPaidUsersCount),
-      totalPaidUsers: totalPaidUsersCount,
-      planBreakdowns,
-      freeCost: freeUsageCost,
-      freeUsersToCharge,
-      serverCost: totalPaidUsageCost + freeUsageCost
-    };
-  }, [mode, unitCost, totalUsers, commissionRate, freeUsage, plans, expenses, isBaselineCostsForAll]);
-
-  // Advanced Scenario / Projected Financials Engine
-  const projectedFinancials = useMemo(() => {
-    // Basic scenario variables
-    const pTotalUsers = totalUsers * (1 + simGrowth / 100);
-    const pUnitCost = unitCost * (1 - simCostReduction / 100);
-    
-    let totalRevenue = 0;
-    let totalPaidUsageCost = 0;
-    let totalPaidUsersCount = 0;
-
-    plans.forEach(plan => {
-      const pPrice = plan.price * (1 + simPriceChange / 100);
-      const pConv = (plan.conversionRate / 100) * (1 + simConvChange / 100);
-      const pPaidUsers = Math.round(pTotalUsers * pConv);
-      
-      totalRevenue += pPaidUsers * pPrice;
-      totalPaidUsageCost += pPaidUsers * plan.usage * pUnitCost;
-      totalPaidUsersCount += pPaidUsers;
-    });
-
-    const freeUsersToCharge = isBaselineCostsForAll ? pTotalUsers : Math.max(0, pTotalUsers - totalPaidUsersCount);
-    const freeUsageCost = freeUsersToCharge * freeUsage * pUnitCost;
-    const commission = totalRevenue * (commissionRate / 100);
-    
-    // Scaling Infrastructure: Every 10% growth increases infra cost by simInfraScale%
-    const growthSteps = simGrowth / 10;
-    const infraScalingFactor = 1 + (growthSteps * (simInfraScale / 100));
-    const pInfraExpenses = expenses.other * infraScalingFactor;
-    const pMarketingExpenses = expenses.marketing * (1 + simGrowth / 100); // Assume marketing scales with user base
-    const pTotalExpenses = pInfraExpenses + pMarketingExpenses;
-    
-    const operationalCost = totalPaidUsageCost + freeUsageCost + commission;
-    const totalCost = operationalCost + pTotalExpenses;
-    const profit = totalRevenue - totalCost;
-    const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;
-
-    // Projected LTV & Unit Economics
-    const avgPrice = (plans.reduce((acc, p) => acc + p.price, 0) / (plans.length || 1)) * (1 + simPriceChange / 100);
-    const avgUsageCost = (plans.reduce((acc, p) => acc + p.usage, 0) / (plans.length || 1)) * pUnitCost;
-    const marginPerUser = avgPrice * (1 - commissionRate/100) - avgUsageCost;
-    const pChurn = Math.max(0.1, (churnRate / 100) * (1 + simChurnChange / 100));
-    const pLtv = marginPerUser / pChurn;
-
-    // Rule-based Solver Insights
-    const simInsights = [];
-    if (freeUsageCost > (totalCost * 0.5)) {
-      simInsights.push({ 
-        type: 'warning', 
-        label: 'Free Tier Burn', 
-        text: 'Your free users are costing you >50% of your total burn. Consider reducing usage limits or adding a baseline fee.' 
-      });
-    }
-    if (profit < financials.profit && simGrowth > 0) {
-      simInsights.push({ 
-        type: 'risk', 
-        label: 'Scaling Risk', 
-        text: 'Scaling the user base is actually increasing your losses. Your unit economics need optimization before growth.' 
-      });
-    }
-    const totalConv = (totalPaidUsersCount / pTotalUsers) * 100;
-    if (totalConv < 2) {
-      simInsights.push({ 
-        type: 'opt', 
-        label: 'Low Conversion', 
-        text: 'Average conversion is below 2%. Even a small lift here will drastically move your profit needle.' 
-      });
-    }
-    if (profit > financials.profit && simPriceChange > 0) {
-      simInsights.push({ 
-        type: 'opportunity', 
-        label: 'Pricing Power', 
-        text: 'Your current simulation suggests significant margin expansion from this price hike despite conversion risks.' 
-      });
-    }
-
-    return { 
-      revenue: totalRevenue, 
-      totalCost, 
-      profit, 
-      margin, 
-      ltv: pLtv,
-      deltaProfit: profit - financials.profit,
-      deltaMargin: margin - financials.margin,
-      freeUsers: pTotalUsers - totalPaidUsersCount,
-      paidUsers: totalPaidUsersCount,
-      totalUsers: pTotalUsers,
-      freeCost: freeUsageCost,
-      paidCost: totalPaidUsageCost,
-      insights: simInsights
-    };
-  }, [plans, simPriceChange, simConvChange, simChurnChange, simGrowth, simInfraScale, simCostReduction, totalUsers, unitCost, freeUsage, commissionRate, expenses, isBaselineCostsForAll, financials.profit, financials.margin, churnRate]);
-
-  const insights = useMemo(() => {
-    if (mode === 'total' || financials.revenue === 0) return { tips: [], ltv: 0, ltvCacRatio: 0, paybackPeriod: 0 };
-    
-    const tips = [];
-    const { revenue, profit, freeUsers, commission, margin } = financials;
-    const fixedCosts = expenses.marketing + expenses.other;
-    const freeTierCost = freeUsers * freeUsage * unitCost;
-
-    // 1. Profitability Analysis
-    if (profit < 0) {
-      // Find the biggest culprit
-      const costs = [
-        { name: 'Free Tier', value: freeTierCost, advice: "Limit free usage units or reduce the unit cost (server optimization)." },
-        { name: 'Fixed Expenses', value: fixedCosts, advice: "Trim marketing spend or use more cost-effective tools/servers." },
-        { name: 'Platform Fees', value: commission, advice: `Move away from ${commissionName} (${commissionRate}%) toward lower rate gateways.` }
-      ].sort((a, b) => b.value - a.value);
-
-      const mainCulprit = costs[0];
-      tips.push({
-        type: 'error',
-        priority: 'High',
-        text: `RECOMMENDATION: Reduce ${mainCulprit.name === 'Platform Fees' ? `${commissionName} Costs` : mainCulprit.name}`,
-        advice: `Your ${mainCulprit.name} (₹${mainCulprit.value.toLocaleString()}) are currently a major profit drain. ${mainCulprit.advice}`
-      });
-    }
-
-    // 2. Pricing & Margin Analysis
-    const avgPrice = plans.reduce((acc, p) => acc + p.price, 0) / (plans.length || 1);
-    const avgUsageCost = (plans.reduce((acc, p) => acc + p.usage, 0) / (plans.length || 1)) * unitCost;
-    const unitMarginValue = avgPrice * (1 - commissionRate / 100) - avgUsageCost;
-
-    // SaaS Unit Economics (Advanced)
-    const ltv = churnRate > 0 ? (unitMarginValue / (churnRate / 100)) : 0;
-    const ltvCacRatio = cac > 0 ? ltv / cac : 0;
-    const paybackPeriod = unitMarginValue > 0 ? cac / unitMarginValue : Infinity;
-
-    const weakPlans = plans.filter(p => {
-      const pRev = p.price;
-      const pMargin = pRev * (1 - commissionRate / 100) - (p.usage * unitCost);
-      return pMargin < pRev * 0.25;
-    });
-
-    if (weakPlans.length > 0) {
-      if (weakPlans.length === plans.length) {
-        tips.push({
-          type: 'warning',
-          priority: 'Medium',
-          text: "RECOMMENDATION: Increase Subscription Prices Overall",
-          advice: "Your profit per paid user across all plans is too thin (< 25%). Consider raising prices globally by 20-30%."
-        });
-      } else {
-        const weakNames = weakPlans.map(p => p.name).join(', ');
-        tips.push({
-          type: 'warning',
-          priority: 'Medium',
-          text: `RECOMMENDATION: Fix Margin for ${weakNames}`,
-          advice: `The profit margin for ${weakNames} is too thin (< 25%). Consider raising the price or reducing usage limits for these specific plans to improve unit economics.`
-        });
+  const handleImportJson = (e) => {
+    setImportError('');
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        setState(mergeSavedV1(parsed));
+        showNotice('Model imported from JSON');
+      } catch {
+        setImportError('Invalid JSON file. Use a file exported from Profitlytics.');
       }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleReset = () => {
+    const fresh = structuredClone(DEFAULT_V1_STATE);
+    setState(fresh);
+    setActivePresetId('');
+    setSimPriceChange(0);
+    setSimConvChange(0);
+    setSimChurnChange(0);
+    setSimGrowth(0);
+    setSimInfraScale(0);
+    setSimCostReduction(0);
+    setImportError('');
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      if (window.location.search.includes('m=')) {
+        window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+      }
+    } catch {
+      // Ignore storage errors.
     }
+    showNotice('Reset to default model');
+  };
 
-    return { tips, ltv, ltvCacRatio, paybackPeriod };
-  }, [financials, commissionRate, freeUsage, unitCost, mode, plans, expenses, totalUsers, churnRate, cac]);
+  const closeV2 = () => {
+    setIsV2Mode(false);
+    if (window.location.hash === '#v2') {
+      window.history.pushState('', document.title, window.location.pathname + window.location.search);
+    }
+  };
 
-  const sensitivityData = useMemo(() => {
-    if (!isAdvancedMode) return null;
-    
-    const variations = [-20, -10, 0, 10, 20];
-    const results = variations.map(v => {
-      const vUnitCost = unitCost * (1 + v/100);
-      
-      let vTotalRev = 0;
-      let vTotalCost = 0;
-      
-      // Scale all plans for sensitivity check
-      plans.forEach(plan => {
-        const vConv = (plan.conversionRate || 0) * (1 + v/100);
-        const vPaidUsers = totalUsers * (vConv/100);
-        vTotalRev += vPaidUsers * plan.price;
-        vTotalCost += vPaidUsers * plan.usage * vUnitCost;
+  const openV2 = () => {
+    setIsV2Mode(true);
+    window.location.hash = 'v2';
+  };
+
+  const financials = useMemo(() => calculateV1(state), [state]);
+
+  const projectedFinancials = useMemo(() => {
+    const pTotalUsers = Math.round(state.totalUsers * (1 + simGrowth / 100));
+    const pUnitCost = state.unitCost * (1 - simCostReduction / 100);
+    const growthSteps = simGrowth / 10;
+    const infraFactor = Math.max(0, 1 + growthSteps * (simInfraScale / 100));
+    const pOther = state.expenses.other * infraFactor;
+    const pMarketing = state.expenses.marketing * (1 + simGrowth / 100);
+    const pChurn = Math.max(0.1, state.churnRate * (1 + simChurnChange / 100));
+
+    const calc = calculateV1(state, {
+      totalUsers: pTotalUsers,
+      unitCost: pUnitCost,
+      priceFactor: 1 + simPriceChange / 100,
+      convFactor: 1 + simConvChange / 100,
+      marketing: pMarketing,
+      other: pOther,
+      churnRate: pChurn,
+    });
+
+    const simInsights = [];
+    if (calc.totalCost > 0 && calc.freeCost > calc.totalCost * 0.5 && !state.adModel.enabled) {
+      simInsights.push({
+        type: 'warning',
+        label: 'Free Tier Burn',
+        text: 'Free users account for over 50% of total burn. Test lowering free allowance, reducing Active Free %, or enabling ad revenue.',
       });
-
-      const freeUsersToCharge = isBaselineCostsForAll ? totalUsers : Math.max(0, totalUsers - (totalUsers * (plans.reduce((s, p) => s + (p.conversionRate || 0), 0) * (1 + v/100) / 100)));
-      vTotalCost += freeUsersToCharge * freeUsage * vUnitCost;
-      
-      const vProfit = vTotalRev - vTotalCost - (financials.expenses + (vTotalRev * commissionRate / 100));
-      
-      return { variation: v, profit: vProfit };
-    });
-    
-    return results;
-  }, [isAdvancedMode, unitCost, plans, totalUsers, freeUsage, financials.expenses, commissionRate, isBaselineCostsForAll]);
-
-  const breakEven = useMemo(() => {
-    if (mode === 'total' || totalUsers === 0) return null;
-
-    let totalContributionMargin = 0;
-    let currentTotalConversion = 0;
-
-    plans.forEach(plan => {
-      const planConv = plan.conversionRate / 100;
-      currentTotalConversion += planConv;
-      
-      const revenuePerConvertedUser = plan.price * (1 - commissionRate / 100);
-      const costPerConvertedUser = plan.usage * unitCost;
-      
-      // If NOT baseline for all, we "save" the free usage cost when a user converts
-      // If it IS baseline for all, converting doesn't remove the baseline cost
-      const freeCostSaved = isBaselineCostsForAll ? 0 : (freeUsage * unitCost);
-      totalContributionMargin += planConv * (revenuePerConvertedUser - costPerConvertedUser + freeCostSaved);
-    });
-
-    const fixedBurn = financials.expenses + (totalUsers * freeUsage * unitCost);
-    // Baseline costs that never change regardless of conversion
-    const absoluteFixedBurn = financials.expenses + (isBaselineCostsForAll ? (totalUsers * freeUsage * unitCost) : 0);
-    // Variable component that depends on total users (if independent model)
-    const baseFreeCostIfIndependent = isBaselineCostsForAll ? 0 : (totalUsers * freeUsage * unitCost);
-
-    if (totalContributionMargin <= 0) return { unreachable: true };
-
-    const totalPaidUsers = plans.reduce((sum, p) => sum + p.paidUsers, 0);
-    const avgContributionPerPaidUser = totalPaidUsers > 0 ? (totalContributionMargin / (totalPaidUsers / totalUsers)) : (totalContributionMargin / (currentTotalConversion || 1));
-    
-    // Profit = (TotalUsers * Conv * AvgContribution) - AbsoluteFixedBurn - BaseFreeCostIfIndependent = 0
-    // (T * C * AvgContrib) = AbsoluteFixedBurn + BaseFreeCostIfIndependent
-    const targetNumerator = absoluteFixedBurn + baseFreeCostIfIndependent;
-    const requiredTotalConversion = targetNumerator / (totalUsers * (avgContributionPerPaidUser || 1));
+    }
+    if (calc.profit < financials.profit && simGrowth > 0) {
+      simInsights.push({
+        type: 'risk',
+        label: 'Scaling Risk',
+        text: 'Growing the audience widens your monthly loss under these assumptions. Fix contribution margin or free-tier burn before scaling.',
+      });
+    }
+    if (calc.totalConversionPct < 2 && state.mode === 'paid') {
+      simInsights.push({
+        type: 'opt',
+        label: 'Conversion Lever',
+        text: 'Total conversion is below 2%. Small lifts in free-to-paid conversion generally move net profit faster than top-of-funnel volume.',
+      });
+    }
+    if (calc.profit > financials.profit && simPriceChange > 0) {
+      simInsights.push({
+        type: 'opportunity',
+        label: 'Pricing Margin',
+        text: 'This price increase improves net profit even with the conversion shift entered above.',
+      });
+    }
 
     return {
-      users: Math.ceil(targetNumerator / (avgContributionPerPaidUser || 1)),
-      conversion: (requiredTotalConversion * 100).toFixed(2)
+      ...calc,
+      deltaProfit: calc.profit - financials.profit,
+      deltaMargin: calc.margin - financials.margin,
+      totalUsers: pTotalUsers,
+      insights: simInsights,
     };
-  }, [mode, plans, expenses, unitCost, totalUsers, freeUsage, commissionRate, financials.expenses, isBaselineCostsForAll]);
+  }, [state, simGrowth, simCostReduction, simInfraScale, simPriceChange, simConvChange, simChurnChange, financials.profit, financials.margin]);
 
-  const chartData = {
-    labels: mode === 'total' ? ['Op Costs', 'Fixed Expenses'] : ['Revenue', 'Comm + Op Cost', 'Fixed Expenses', 'Net Profit'],
-    datasets: [
-      {
-        label: `Financials (${currency.symbol})`,
-        data: mode === 'total' 
-          ? [financials.opCost, financials.expenses] 
-          : [financials.revenue, financials.opCost, financials.expenses, financials.profit],
-        backgroundColor: mode === 'total' 
-          ? ['#ef4444', '#f59e0b'] 
-          : ['#6366f1', '#ef4444', '#f59e0b', financials.profit >= 0 ? '#10b981' : '#ef4444'],
-        borderRadius: 8,
+  const recommendations = useMemo(() => {
+    if (state.mode === 'total' || financials.totalInflow === 0) return [];
+    const tips = [];
+
+    if (financials.profit < 0) {
+      const culprits = [
+        { name: 'Free Tier Usage', value: financials.freeCost, advice: 'Lower free usage quota, restrict to a one-time trial, reduce Active Free %, or test ad revenue offset.' },
+        { name: 'Fixed Expenses', value: financials.expenses, advice: 'Trim marketing spend or monthly server/tool overhead.' },
+        { name: 'Platform & Flat Fees', value: financials.totalFees, advice: `Compare ${state.commissionName} (${state.commissionRate}% + ${currency.symbol}${state.flatFeePerTxn}) against lower-fee web billing.` },
+        { name: 'Paid Tier Usage', value: financials.paidUsageCost, advice: 'Optimize resource cost per unit or cap heavy tier allowances.' },
+      ].sort((a, b) => b.value - a.value);
+      const top = culprits[0];
+      tips.push({
+        priority: 'High',
+        title: `Largest cost driver: ${top.name}`,
+        text: `${top.name} (${formatMoney(top.value, currency.symbol)}) is currently your biggest monthly outflow. ${top.advice}`,
+      });
+    }
+
+    const thinPlans = financials.planBreakdowns.filter((p) => p.effectiveMonthlyPrice > 0 && p.unitMarginPct < 25);
+    if (thinPlans.length > 0) {
+      tips.push({
+        priority: 'Medium',
+        title: `Thin unit margin (<25%): ${thinPlans.map((p) => p.name).join(', ')}`,
+        text: 'After tax, fees, and per-tier usage costs, these plans keep less than 25% contribution margin per customer.',
+      });
+    }
+
+    return tips;
+  }, [state.mode, state.commissionName, state.commissionRate, state.flatFeePerTxn, financials, currency.symbol]);
+
+  const selectedPresetId = useMemo(() => {
+    if (state.isCustomCommission) return 'custom';
+    const hit = FEE_PRESETS.find((p) => p.rate !== null && p.rate === state.commissionRate && p.label.toLowerCase().includes(state.commissionName.toLowerCase().split(' ')[0]));
+    return hit ? hit.id : 'custom';
+  }, [state.isCustomCommission, state.commissionRate, state.commissionName]);
+
+  const chartData = useMemo(() => {
+    let entries;
+    if (state.mode === 'total') {
+      entries = [
+        { label: 'Ad/Sponsor Rev', val: financials.totalInflow, color: '#38bdf8', keepZero: false },
+        { label: 'Free User Cost', val: financials.freeCost, color: '#ef4444', keepZero: false },
+        { label: 'Fixed Costs', val: financials.expenses, color: '#f59e0b', keepZero: false },
+        { label: 'Net Result', val: financials.profit, color: financials.profit >= 0 ? '#10b981' : '#ef4444', keepZero: true },
+      ];
+    } else {
+      entries = [
+        { label: 'Gross Rev', val: financials.revenue, color: '#6366f1', keepZero: true },
+        { label: 'Ads/Sponsor', val: financials.adRevenue + financials.sponsorshipRevenue, color: '#38bdf8', keepZero: false },
+        { label: 'Fees', val: financials.totalFees, color: '#f59e0b', keepZero: false },
+        { label: 'Paid Cost', val: financials.paidUsageCost, color: '#fb7185', keepZero: false },
+        { label: 'Free Cost', val: financials.freeCost, color: '#ef4444', keepZero: false },
+        { label: 'Fixed Costs', val: financials.expenses, color: '#eab308', keepZero: false },
+        { label: 'Net Profit', val: financials.profit, color: financials.profit >= 0 ? '#10b981' : '#ef4444', keepZero: true },
+      ];
+    }
+    const visible = entries.filter((e) => e.keepZero || Math.abs(e.val) > 0.001);
+    return {
+      labels: visible.map((e) => e.label),
+      datasets: [{
+        label: `Monthly (${currency.code})`,
+        data: visible.map((e) => e.val),
+        backgroundColor: visible.map((e) => e.color),
+        borderRadius: 6,
+      }],
+    };
+  }, [state.mode, financials, currency.code]);
+
+  const verdictSummary = useMemo(() => {
+    if (state.mode === 'total') {
+      return {
+        tone: financials.profit >= 0 ? 'pos' : 'neutral',
+        headline: financials.profit >= 0
+          ? `Pre-revenue check: non-subscription income covers your ${formatMoney(financials.totalCost, currency.symbol)}/mo cost.`
+          : `Pre-revenue check: serving ${state.totalUsers.toLocaleString()} users costs ${formatMoney(financials.totalCost, currency.symbol)}/mo with no paid plans yet.`,
+        detail: financials.freeCost > 0
+          ? `Free ${unitMeta.plural} make up ${formatMoney(financials.freeCost, currency.symbol)}/mo of that bill.`
+          : 'Add your expected cost per user or fixed monthly bills to estimate runway.',
+      };
+    }
+    const costs = [
+      { label: 'free users', val: financials.freeCost },
+      { label: 'payment fees', val: financials.totalFees },
+      { label: 'paid user usage', val: financials.paidUsageCost },
+      { label: 'fixed bills', val: financials.expenses },
+    ].sort((a, b) => b.val - a.val);
+    const biggest = costs[0]?.val > 0 ? costs[0] : null;
+    const isProfit = financials.profit > 0;
+    const isBreakEven = financials.profit === 0;
+    const diffUsers = financials.breakEven && !financials.breakEven.unreachable && !financials.breakEven.alreadyMet
+      ? Math.max(0, financials.breakEven.users - financials.totalPaidUsers)
+      : 0;
+
+    return {
+      tone: isProfit ? 'pos' : isBreakEven ? 'neutral' : 'neg',
+      headline: isProfit
+        ? `You bring in ${formatMoney(financials.totalInflow, currency.symbol)}/mo and spend ${formatMoney(financials.totalCost, currency.symbol)}/mo, keeping ${formatMoney(financials.profit, currency.symbol)}/mo.`
+        : isBreakEven
+          ? `You bring in ${formatMoney(financials.totalInflow, currency.symbol)}/mo and spend ${formatMoney(financials.totalCost, currency.symbol)}/mo, breaking even at ${currency.symbol}0/mo.`
+          : `You bring in ${formatMoney(financials.totalInflow, currency.symbol)}/mo and spend ${formatMoney(financials.totalCost, currency.symbol)}/mo, losing ${formatMoney(Math.abs(financials.profit), currency.symbol)}/mo.`,
+      detail: isProfit
+        ? biggest
+          ? `Biggest expense: ${biggest.label} (${formatMoney(biggest.val, currency.symbol)}/mo).`
+          : 'All modeled costs are covered.'
+        : isBreakEven
+          ? 'Revenue matches total modeled costs. One extra paid user or lower cost tips this profitable.'
+          : financials.breakEven?.unreachable
+            ? 'Your price does not cover per-user cost and fees yet, so adding more users increases the loss.'
+            : `${biggest ? `Biggest cost: ${biggest.label} (${formatMoney(biggest.val, currency.symbol)}/mo). ` : ''}Convert ${diffUsers.toLocaleString()} more ${diffUsers === 1 ? 'user' : 'users'} (${financials.breakEven.users.toLocaleString()} total, ${financials.breakEven.conversion.toFixed(1)}% of your audience) to break even.`,
+    };
+  }, [state.mode, state.totalUsers, financials, currency.symbol, unitMeta.plural]);
+
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: (ctx) => `${currency.symbol}${Number(ctx.parsed.y).toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+        },
       },
-    ],
+    },
+    scales: {
+      x: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { display: false } },
+      y: {
+        ticks: { color: '#94a3b8', callback: (v) => formatCompactMoney(v, currency.symbol) },
+        grid: { color: 'rgba(255,255,255,0.06)' },
+      },
+    },
   };
 
+  if (isV2Mode) {
+    return (
+      <AdvancedApp
+        onBack={closeV2}
+        v1Data={{ ...state, currency, financials }}
+      />
+    );
+  }
+
   return (
-    isAdvancedMode ? (
-      <AdvancedApp onBack={() => setIsAdvancedMode(false)} />
-    ) : (
-      <div className={`dashboard ${isSimulatorMode ? 'simulator-active' : ''}`}>
-      <aside className="card inputs-sidebar" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
-          <Calculator className="text-secondary" size={24} />
-          <h1 style={{ margin: 0, fontSize: '1.2rem' }}>Profitlytics</h1>
+    <div className={`dashboard ${isSimulatorMode ? 'simulator-active' : ''}`}>
+      <aside className="card inputs-sidebar" aria-label="Calculator inputs">
+        <div className="sidebar-top-row">
+          <div className="sidebar-brand-group">
+            <ProfitlyticsLogo size={24} title="" />
+            <span className="sidebar-brand-title">Model Inputs</span>
+          </div>
+          <button type="button" className="reset-link-btn" onClick={handleReset} title="Reset all inputs to defaults">
+            <RotateCcw size={13} aria-hidden="true" />
+            <span>Reset</span>
+          </button>
         </div>
 
-        <div style={{ marginBottom: '20px', padding: '15px', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-          <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '8px', display: 'block', fontWeight: '600' }}>Currency Selector</label>
-          <select 
-            value={currency.code}
-            onChange={(e) => setCurrency(CURRENCIES.find(c => c.code === e.target.value) || CURRENCIES[0])}
-            style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', outline: 'none', cursor: 'pointer' }}
+        <div className="mode-toggle" role="group" aria-label="Calculation mode">
+          <button
+            type="button"
+            className={`mode-btn ${state.mode === 'total' ? 'active' : ''}`}
+            aria-pressed={state.mode === 'total'}
+            onClick={() => updateField('mode', 'total')}
           >
-            {CURRENCIES.map(c => (
-              <option key={c.code} value={c.code} style={{ background: '#1e1e2d', color: 'white' }}>{c.label} ({c.symbol})</option>
-            ))}
-          </select>
+            Pre-revenue
+          </button>
+          <button
+            type="button"
+            className={`mode-btn ${state.mode === 'paid' ? 'active' : ''}`}
+            aria-pressed={state.mode === 'paid'}
+            onClick={() => updateField('mode', 'paid')}
+          >
+            With paid plans
+          </button>
         </div>
 
-        {!isSimulatorMode ? (
-          <>
-            <div className="mode-toggle">
-              <button className={`mode-btn ${mode === 'total' ? 'active' : ''}`} onClick={() => setMode('total')}>Total Cost</button>
-              <button className={`mode-btn ${mode === 'paid' ? 'active' : ''}`} onClick={() => setMode('paid')}>Separately</button>
-            </div>
-
+        {/* Section 1: Audience & Unit Cost */}
+        <Accordion id="sec-audience" title="Audience & Cost per Use" defaultOpen={true}>
+          <div className="input-grid-2">
             <div className="input-group">
-              <label><Users size={14} /> Total Users</label>
-              <input type="number" min="0" value={totalUsers} onChange={handleTotalUsersChange} />
+              <label htmlFor="v1-currency">Currency</label>
+              <select
+                id="v1-currency"
+                value={state.currencyCode}
+                onChange={(e) => updateField('currencyCode', e.target.value)}
+              >
+                {CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} ({c.symbol})
+                  </option>
+                ))}
+              </select>
             </div>
-
             <div className="input-group">
-              <label><TrendingUp size={14} /> Unit Cost ({currency.symbol})</label>
-              <input type="number" min="0" value={unitCost} onChange={(e) => setUnitCost(Math.max(0, parseFloat(e.target.value) || 0))} step="0.1" />
+              <label htmlFor="v1-unit-type">What is 1 unit?</label>
+              <select
+                id="v1-unit-type"
+                value={state.unitType || 'unit'}
+                onChange={(e) => updateField('unitType', e.target.value)}
+              >
+                {UNIT_EXAMPLES.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.label}
+                  </option>
+                ))}
+              </select>
             </div>
+          </div>
+          <p className="field-hint">{unitMeta.hint}.</p>
 
-            {mode === 'paid' && (
-              <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
-                <label style={{ fontWeight: '700', color: 'white', marginBottom: '10px', display: 'block' }}>User Cost Model</label>
-                <div className="mode-toggle" style={{ marginBottom: '10px' }}>
-                  <button 
-                    className={`mode-btn ${!isBaselineCostsForAll ? 'active' : ''}`} 
-                    onClick={() => setIsBaselineCostsForAll(false)}
-                    style={{ fontSize: '0.7rem' }}
-                  >
-                    Independent
-                  </button>
-                  <button 
-                    className={`mode-btn ${isBaselineCostsForAll ? 'active' : ''}`} 
-                    onClick={() => setIsBaselineCostsForAll(true)}
-                    style={{ fontSize: '0.7rem' }}
-                  >
-                    Included
-                  </button>
-                </div>
-                <p style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: '1.4', fontStyle: 'italic', marginBottom: '20px' }}>
-                  {isBaselineCostsForAll 
-                    ? "Every paid user starts as a free user. Base usage is counted for the entire audience."
-                    : "Paid users are removed from the free pool. Costs are independent."
-                  }
-                </p>
+          <div className="input-grid-2">
+            <div className="input-group">
+              <label htmlFor="v1-total-users">Total Users</label>
+              <input
+                id="v1-total-users"
+                type="number"
+                min="0"
+                value={state.totalUsers}
+                onChange={(e) => handleTotalUsersChange(e.target.value)}
+              />
+            </div>
+            <div className="input-group">
+              <label htmlFor="v1-unit-cost">Cost per {unitMeta.singular} ({currency.symbol})</label>
+              <input
+                id="v1-unit-cost"
+                type="number"
+                min="0"
+                step="0.01"
+                value={state.unitCost}
+                onChange={(e) => updateField('unitCost', Math.max(0, parseFloat(e.target.value) || 0))}
+              />
+            </div>
+          </div>
+
+          {state.mode === 'paid' && (
+            <div className="input-group">
+              <span className="field-label-text">How are free users billed?</span>
+              <div className="mode-toggle compact" role="group" aria-label="User cost model">
+                <button
+                  type="button"
+                  className={`mode-btn ${!state.isBaselineCostsForAll ? 'active' : ''}`}
+                  aria-pressed={!state.isBaselineCostsForAll}
+                  onClick={() => updateField('isBaselineCostsForAll', false)}
+                >
+                  Separate
+                </button>
+                <button
+                  type="button"
+                  className={`mode-btn ${state.isBaselineCostsForAll ? 'active' : ''}`}
+                  aria-pressed={state.isBaselineCostsForAll}
+                  onClick={() => updateField('isBaselineCostsForAll', true)}
+                >
+                  Base + Paid
+                </button>
+              </div>
+              <p className="field-hint">
+                {state.isBaselineCostsForAll
+                  ? 'Everyone uses free quota first, then paid plans add extra usage on top.'
+                  : 'Paid users leave the free pool; only non-paying users incur free usage.'}
+              </p>
+            </div>
+          )}
+        </Accordion>
+
+        {/* Section 2: Subscription Tiers */}
+        {state.mode === 'paid' && (
+          <Accordion id="sec-tiers" title="Subscription Tiers" badge={`${state.plans.length}`} defaultOpen={true}>
+            {financials.totalConvWarning && (
+              <div className="inline-warning" role="alert">
+                <AlertTriangle size={14} aria-hidden="true" />
+                <span>Combined tier conversion is {financials.totalConvRateSum.toFixed(1)}% (over 100%). Check your mix.</span>
               </div>
             )}
 
-            {mode === 'paid' && (
-              <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-                  <label style={{ margin: 0, fontWeight: '700', color: 'white' }}>Subscription Tiers</label>
-                  <button onClick={addPlan} className="mode-btn" style={{ padding: '4px 8px', fontSize: '0.7rem' }}>
-                    <Plus size={12} /> Add Plan
-                  </button>
-                </div>
-                
-                {plans.map((plan) => (
-                  <div key={plan.id} className="card" style={{ marginBottom: '15px', padding: '12px', background: 'rgba(255,255,255,0.02)' }}>
-                    <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-                      <input 
-                        style={{ background: 'transparent', border: 'none', borderBottom: '1px solid var(--glass-border)', padding: '2px', fontSize: '0.9rem', width: '100%', fontWeight: '600' }}
+            <div className="tiers-stack">
+              {state.plans.map((plan) => {
+                const isAnnualOpen = expandedAnnualId === plan.id;
+                return (
+                  <div key={plan.id} className="tier-row">
+                    <div className="tier-row-head">
+                      <label htmlFor={`plan-name-${plan.id}`} className="sr-only">Tier name</label>
+                      <input
+                        id={`plan-name-${plan.id}`}
+                        type="text"
+                        className="tier-name-input"
                         value={plan.name}
                         onChange={(e) => handlePlanChange(plan.id, 'name', e.target.value)}
                       />
-                      <button onClick={() => removePlan(plan.id)} style={{ background: 'transparent', border: 'none', color: 'var(--error-color)', cursor: 'pointer' }}>
-                        <Trash2 size={14} />
+                      <button
+                        type="button"
+                        className="icon-danger-btn"
+                        aria-label={`Remove ${plan.name}`}
+                        disabled={state.plans.length <= 1}
+                        onClick={() => removePlan(plan.id)}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
                       </button>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+
+                    <div className="input-grid-2">
                       <div>
-                        <label style={{ fontSize: '0.7rem' }}>Price ({currency.symbol})</label>
-                        <input type="number" min="0" value={plan.price || ''} onChange={(e) => handlePlanChange(plan.id, 'price', e.target.value)} />
+                        <label htmlFor={`plan-price-${plan.id}`}>Price ({currency.symbol}/mo)</label>
+                        <input
+                          id={`plan-price-${plan.id}`}
+                          type="number"
+                          min="0"
+                          value={plan.price}
+                          onChange={(e) => handlePlanChange(plan.id, 'price', e.target.value)}
+                        />
                       </div>
                       <div>
-                        <label style={{ fontSize: '0.7rem' }}>Units</label>
-                        <input type="number" min="0" value={plan.usage || ''} onChange={(e) => handlePlanChange(plan.id, 'usage', e.target.value)} />
+                        <label htmlFor={`plan-usage-${plan.id}`}>{unitMeta.plural} / mo</label>
+                        <input
+                          id={`plan-usage-${plan.id}`}
+                          type="number"
+                          min="0"
+                          value={plan.usage}
+                          onChange={(e) => handlePlanChange(plan.id, 'usage', e.target.value)}
+                        />
                       </div>
                       <div>
-                        <label style={{ fontSize: '0.7rem' }}>Conv %</label>
-                        <input type="number" min="0" value={plan.conversionRate || ''} onChange={(e) => handlePlanChange(plan.id, 'conversionRate', e.target.value)} step="0.1" />
+                        <label htmlFor={`plan-conv-${plan.id}`}>Conv %</label>
+                        <input
+                          id={`plan-conv-${plan.id}`}
+                          type="number"
+                          min="0"
+                          step="0.1"
+                          value={plan.conversionRate}
+                          onChange={(e) => handlePlanChange(plan.id, 'conversionRate', e.target.value)}
+                        />
                       </div>
                       <div>
-                        <label style={{ fontSize: '0.7rem' }}>Count</label>
-                        <input type="number" min="0" value={plan.paidUsers || ''} onChange={(e) => handlePlanChange(plan.id, 'paidUsers', e.target.value)} />
+                        <label htmlFor={`plan-users-${plan.id}`}>Users</label>
+                        <input
+                          id={`plan-users-${plan.id}`}
+                          type="number"
+                          min="0"
+                          value={plan.paidUsers}
+                          onChange={(e) => handlePlanChange(plan.id, 'paidUsers', e.target.value)}
+                        />
                       </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="tier-annual-toggle"
+                      aria-expanded={isAnnualOpen}
+                      onClick={() => setExpandedAnnualId(isAnnualOpen ? null : plan.id)}
+                    >
+                      {isAnnualOpen ? 'Hide annual billing mix' : `Annual billing mix (${plan.annualSharePct || 0}%)`}
+                    </button>
+
+                    {isAnnualOpen && (
+                      <div className="input-grid-2 tier-annual-grid">
+                        <div>
+                          <label htmlFor={`plan-ann-share-${plan.id}`}>Annual share %</label>
+                          <input
+                            id={`plan-ann-share-${plan.id}`}
+                            type="number"
+                            min="0"
+                            max="100"
+                            value={plan.annualSharePct || 0}
+                            onChange={(e) => handlePlanChange(plan.id, 'annualSharePct', Math.min(100, parseFloat(e.target.value) || 0))}
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={`plan-ann-disc-${plan.id}`}>Annual disc. %</label>
+                          <input
+                            id={`plan-ann-disc-${plan.id}`}
+                            type="number"
+                            min="0"
+                            max="90"
+                            value={plan.annualDiscountPct ?? 20}
+                            onChange={(e) => handlePlanChange(plan.id, 'annualDiscountPct', Math.min(90, parseFloat(e.target.value) || 0))}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <button type="button" className="add-tier-btn" onClick={addPlan}>
+              <Plus size={14} aria-hidden="true" />
+              <span>Add subscription tier</span>
+            </button>
+          </Accordion>
+        )}
+
+        {/* Section 3: Free Tier, Trial & Reset Cadence */}
+        <Accordion id="sec-free" title="Free Tier & Trial Rules" badge={state.freeCadence === 'one_time' ? 'One-time' : state.freeModel === 'trial' ? `${state.trialDays}d trial` : state.freeCadence}>
+          <div className="input-group">
+            <span className="field-label-text">Access Structure</span>
+            <div className="mode-toggle compact" role="group" aria-label="Free tier access model">
+              <button
+                type="button"
+                className={`mode-btn ${state.freeModel === 'freemium' ? 'active' : ''}`}
+                aria-pressed={state.freeModel === 'freemium'}
+                onClick={() => updateField('freeModel', 'freemium')}
+              >
+                Freemium
+              </button>
+              <button
+                type="button"
+                className={`mode-btn ${state.freeModel === 'trial' ? 'active' : ''}`}
+                aria-pressed={state.freeModel === 'trial'}
+                onClick={() => updateField('freeModel', 'trial')}
+              >
+                Free Trial
+              </button>
+            </div>
+          </div>
+
+          <div className="input-grid-2">
+            <div className="input-group">
+              <label htmlFor="v1-free-usage">Free {unitMeta.plural}</label>
+              <input
+                id="v1-free-usage"
+                type="number"
+                min="0"
+                step="0.5"
+                value={state.freeUsage}
+                onChange={(e) => updateField('freeUsage', Math.max(0, parseFloat(e.target.value) || 0))}
+              />
+            </div>
+            <div className="input-group">
+              <label htmlFor="v1-free-cadence">Resets</label>
+              <select
+                id="v1-free-cadence"
+                value={state.freeCadence}
+                onChange={(e) => updateField('freeCadence', e.target.value)}
+              >
+                <option value="monthly">Every month</option>
+                <option value="weekly">Every week (x4.33)</option>
+                <option value="daily">Every day (x30)</option>
+                <option value="one_time">Once on signup</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="input-grid-2">
+            <div className="input-group">
+              <label htmlFor="v1-active-free">Active free users (%)</label>
+              <input
+                id="v1-active-free"
+                type="number"
+                min="0"
+                max="100"
+                value={state.activeFreePct}
+                onChange={(e) => updateField('activeFreePct', Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
+              />
+              <p className="field-hint">Lower if idle signups cost nothing.</p>
+            </div>
+            {(state.freeModel === 'trial' || state.freeCadence === 'one_time') && (
+              <div className="input-group">
+                <label htmlFor="v1-new-signups">New signups / mo (%)</label>
+                <input
+                  id="v1-new-signups"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={state.newSignupsPct}
+                  onChange={(e) => updateField('newSignupsPct', Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
+                />
+              </div>
+            )}
+          </div>
+
+          {state.freeModel === 'trial' && state.freeCadence !== 'one_time' && (
+            <div className="input-group">
+              <label htmlFor="v1-trial-days">Trial Length (days)</label>
+              <input
+                id="v1-trial-days"
+                type="number"
+                min="1"
+                max="90"
+                value={state.trialDays}
+                onChange={(e) => updateField('trialDays', Math.max(1, parseInt(e.target.value, 10) || 14))}
+              />
+            </div>
+          )}
+
+          <p className="field-hint tabular-nums">
+            Effective billable free load: {financials.freeUsersToCharge.toLocaleString()} users x {financials.unitsPerFreeUser.toFixed(1)} units/mo = {formatMoney(financials.freeCost, currency.symbol, 2)}.
+          </p>
+        </Accordion>
+
+        {/* Section 4: Platform Fees & Taxes */}
+        {state.mode === 'paid' && (
+          <Accordion id="sec-fees" title="Fees & Tax Assumptions" badge={`${state.commissionRate}%`}>
+            <div className="input-group">
+              <label htmlFor="v1-fee-preset">Fee Preset (example assumptions)</label>
+              <select id="v1-fee-preset" value={selectedPresetId} onChange={(e) => handlePresetChange(e.target.value)}>
+                {FEE_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="input-grid-2">
+              <div className="input-group">
+                <label htmlFor="v1-comm-pct">Fee (%)</label>
+                <input
+                  id="v1-comm-pct"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  value={state.commissionRate}
+                  onChange={(e) =>
+                    setState((prev) => ({
+                      ...prev,
+                      isCustomCommission: true,
+                      commissionName: 'Custom',
+                      commissionRate: Math.max(0, parseFloat(e.target.value) || 0),
+                    }))
+                  }
+                />
+              </div>
+              <div className="input-group">
+                <label htmlFor="v1-flat-fee">Fixed fee / payment ({currency.symbol})</label>
+                <input
+                  id="v1-flat-fee"
+                  type="number"
+                  min="0"
+                  step="0.05"
+                  value={state.flatFeePerTxn}
+                  onChange={(e) => updateField('flatFeePerTxn', Math.max(0, parseFloat(e.target.value) || 0))}
+                />
+              </div>
+            </div>
+
+            <div className="input-grid-2">
+              <div className="input-group">
+                <label htmlFor="v1-tax-mode">Price includes tax?</label>
+                <select id="v1-tax-mode" value={state.taxMode} onChange={(e) => updateField('taxMode', e.target.value)}>
+                  <option value="exclusive">No (tax added on top)</option>
+                  <option value="inclusive">Yes (GST/VAT inside price)</option>
+                </select>
+              </div>
+              <div className="input-group">
+                <label htmlFor="v1-tax-rate">Tax Rate (%)</label>
+                <input
+                  id="v1-tax-rate"
+                  type="number"
+                  min="0"
+                  max="50"
+                  step="0.5"
+                  value={state.taxRatePct}
+                  onChange={(e) => updateField('taxRatePct', Math.min(50, Math.max(0, parseFloat(e.target.value) || 0)))}
+                />
+              </div>
+            </div>
+            <p className="field-hint">Rates are editable assumptions, not provider guarantees or tax advice.</p>
+          </Accordion>
+        )}
+
+        {/* Section 5: Fixed Expenses & Target Profit */}
+        <Accordion id="sec-expenses" title="Fixed Burn & Target Profit">
+          <div className="input-grid-2">
+            <div className="input-group">
+              <label htmlFor="v1-mkt">Marketing ({currency.symbol}/mo)</label>
+              <input
+                id="v1-mkt"
+                type="number"
+                min="0"
+                value={state.expenses.marketing}
+                onChange={(e) => updateExpense('marketing', e.target.value)}
+              />
+            </div>
+            <div className="input-group">
+              <label htmlFor="v1-fixed">Servers &amp; Tools ({currency.symbol})</label>
+              <input
+                id="v1-fixed"
+                type="number"
+                min="0"
+                value={state.expenses.other}
+                onChange={(e) => updateExpense('other', e.target.value)}
+              />
+            </div>
+          </div>
+
+          {state.mode === 'paid' && (
+            <div className="input-group">
+              <label htmlFor="v1-target-profit">Target Monthly Profit ({currency.symbol})</label>
+              <input
+                id="v1-target-profit"
+                type="number"
+                min="0"
+                value={state.targetProfit}
+                onChange={(e) => updateField('targetProfit', Math.max(0, parseFloat(e.target.value) || 0))}
+              />
+              <p className="field-hint">Solves the paid users and conversion % needed to reach this monthly net profit.</p>
+            </div>
+          )}
+        </Accordion>
+
+        {/* Section 6: Optional Ad & Sponsorship Revenue */}
+        <Accordion id="sec-ads" title="Ad & Sponsorship Revenue" badge={state.adModel.enabled ? 'On' : 'Off'}>
+          <label className="switch-row" htmlFor="v1-ads-enabled">
+            <span>Model ad revenue on free users</span>
+            <input
+              id="v1-ads-enabled"
+              type="checkbox"
+              className="native-checkbox"
+              checked={state.adModel.enabled}
+              onChange={(e) => updateAd('enabled', e.target.checked)}
+            />
+          </label>
+
+          {state.adModel.enabled && (
+            <>
+              <div className="input-grid-2">
+                <div className="input-group">
+                  <label htmlFor="v1-ad-elig">Ad-eligible free %</label>
+                  <input
+                    id="v1-ad-elig"
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={state.adModel.adEligiblePct}
+                    onChange={(e) => updateAd('adEligiblePct', Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
+                  />
+                </div>
+                <div className="input-group">
+                  <label htmlFor="v1-ad-imp">Impressions / user / mo</label>
+                  <input
+                    id="v1-ad-imp"
+                    type="number"
+                    min="0"
+                    value={state.adModel.impressionsPerUser}
+                    onChange={(e) => updateAd('impressionsPerUser', Math.max(0, parseFloat(e.target.value) || 0))}
+                  />
+                </div>
+                <div className="input-group">
+                  <label htmlFor="v1-ad-rpm">Earned per 1,000 views (RPM)</label>
+                  <input
+                    id="v1-ad-rpm"
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={state.adModel.rpm}
+                    onChange={(e) => updateAd('rpm', Math.max(0, parseFloat(e.target.value) || 0))}
+                  />
+                </div>
+                <div className="input-group">
+                  <label htmlFor="v1-ad-fill">Ads actually filled (%)</label>
+                  <input
+                    id="v1-ad-fill"
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={state.adModel.fillRatePct}
+                    onChange={(e) => updateAd('fillRatePct', Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
+                  />
+                </div>
+              </div>
+              <div className="input-group">
+                <label htmlFor="v1-ad-sponsor">Monthly Sponsorships ({currency.symbol})</label>
+                <input
+                  id="v1-ad-sponsor"
+                  type="number"
+                  min="0"
+                  value={state.adModel.sponsorshipMonthly}
+                  onChange={(e) => updateAd('sponsorshipMonthly', Math.max(0, parseFloat(e.target.value) || 0))}
+                />
+              </div>
+              <p className="field-hint">Use your own observed RPM assumptions; ad payouts vary widely by geography and niche.</p>
+            </>
+          )}
+        </Accordion>
+
+        {/* Section 7: Unit Economics & Scenario Workshop */}
+        <Accordion id="sec-advanced" title="Churn, CAC & Scenarios">
+          <div className="input-grid-2">
+            <div className="input-group">
+              <label htmlFor="v1-churn">Monthly Churn %</label>
+              <input
+                id="v1-churn"
+                type="number"
+                min="0"
+                step="0.1"
+                value={state.churnRate}
+                onChange={(e) => updateField('churnRate', Math.max(0, parseFloat(e.target.value) || 0))}
+              />
+            </div>
+            <div className="input-group">
+              <label htmlFor="v1-cac">CAC ({currency.symbol})</label>
+              <input
+                id="v1-cac"
+                type="number"
+                min="0"
+                value={state.cac}
+                onChange={(e) => updateField('cac', Math.max(0, parseFloat(e.target.value) || 0))}
+              />
+            </div>
+          </div>
+          <label className="switch-row" htmlFor="v1-adv-metrics">
+            <span>Show LTV / CAC / Payback</span>
+            <input
+              id="v1-adv-metrics"
+              type="checkbox"
+              className="native-checkbox"
+              checked={isAdvancedMetricsOpen}
+              onChange={(e) => setIsAdvancedMetricsOpen(e.target.checked)}
+            />
+          </label>
+          <label className="switch-row" htmlFor="v1-sim-toggle">
+            <span>Split-screen Scenario Workshop</span>
+            <input
+              id="v1-sim-toggle"
+              type="checkbox"
+              className="native-checkbox"
+              checked={isSimulatorMode}
+              onChange={(e) => setIsSimulatorMode(e.target.checked)}
+            />
+          </label>
+        </Accordion>
+
+        {isSimulatorMode && (
+          <div className="sim-panel-inline">
+            <div className="sim-panel-head">
+              <strong>Scenario Sliders</strong>
+              <button
+                type="button"
+                className="reset-link-btn"
+                onClick={() => {
+                  setSimPriceChange(0);
+                  setSimConvChange(0);
+                  setSimChurnChange(0);
+                  setSimGrowth(0);
+                  setSimInfraScale(0);
+                  setSimCostReduction(0);
+                }}
+              >
+                Reset sliders
+              </button>
+            </div>
+            <label htmlFor="sim-growth" className="control-label">
+              <span>User Growth</span>
+              <span className="tabular-nums">{simGrowth >= 0 ? `+${simGrowth}` : simGrowth}%</span>
+            </label>
+            <input id="sim-growth" type="range" className="sim-slider" min="-50" max="500" step="10" value={simGrowth} onChange={(e) => setSimGrowth(parseInt(e.target.value, 10))} />
+
+            <label htmlFor="sim-price" className="control-label">
+              <span>Price Shift</span>
+              <span className="tabular-nums">{simPriceChange >= 0 ? `+${simPriceChange}` : simPriceChange}%</span>
+            </label>
+            <input id="sim-price" type="range" className="sim-slider" min="-50" max="100" step="5" value={simPriceChange} onChange={(e) => setSimPriceChange(parseInt(e.target.value, 10))} />
+
+            <label htmlFor="sim-conv" className="control-label">
+              <span>Conversion Shift</span>
+              <span className="tabular-nums">{simConvChange >= 0 ? `+${simConvChange}` : simConvChange}%</span>
+            </label>
+            <input id="sim-conv" type="range" className="sim-slider" min="-50" max="50" step="1" value={simConvChange} onChange={(e) => setSimConvChange(parseInt(e.target.value, 10))} />
+
+            <label htmlFor="sim-cost-red" className="control-label">
+              <span>Unit Cost Reduction</span>
+              <span className="tabular-nums">{simCostReduction}%</span>
+            </label>
+            <input id="sim-cost-red" type="range" className="sim-slider" min="0" max="80" step="5" value={simCostReduction} onChange={(e) => setSimCostReduction(parseInt(e.target.value, 10))} />
+
+            <label htmlFor="sim-infra" className="control-label">
+              <span>Infra Scaling Penalty / 10% growth</span>
+              <span className="tabular-nums">{simInfraScale}%</span>
+            </label>
+            <input id="sim-infra" type="range" className="sim-slider" min="0" max="100" step="10" value={simInfraScale} onChange={(e) => setSimInfraScale(parseInt(e.target.value, 10))} />
+
+            <label htmlFor="sim-churn" className="control-label">
+              <span>Churn Shift</span>
+              <span className="tabular-nums">{simChurnChange >= 0 ? `+${simChurnChange}` : simChurnChange}%</span>
+            </label>
+            <input id="sim-churn" type="range" className="sim-slider" min="-50" max="100" step="5" value={simChurnChange} onChange={(e) => setSimChurnChange(parseInt(e.target.value, 10))} />
+          </div>
+        )}
+
+        <div className="sidebar-footer-cta">
+          <button type="button" id="v2-studio-btn" className="sidebar-v2-btn" onClick={openV2}>
+            <TrendingUp size={15} aria-hidden="true" />
+            <span>Open V2 Studio (12-Month Projections)</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="main-content">
+        {/* Calm Example Presets + Decluttered Share/Export Toolbar */}
+        <div className="calc-toolbar" role="toolbar" aria-label="Examples and model actions">
+          <div className="quick-presets-bar">
+            <span className="toolbar-hint">Try an example:</span>
+            {V1_QUICK_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={`preset-chip ${activePresetId === preset.id ? 'active' : ''}`}
+                title={preset.desc}
+                onClick={() => applyQuickPreset(preset)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <div className="calc-toolbar-btns">
+            {toastMsg && (
+              <span className="toolbar-notice" role="status">
+                <Check size={14} aria-hidden="true" />
+                {toastMsg}
+              </span>
+            )}
+            <button type="button" className="tool-chip-btn" onClick={handleShareLink}>
+              <Share2 size={14} aria-hidden="true" />
+              <span>Share</span>
+            </button>
+            <div className="export-menu-wrap" ref={exportMenuRef}>
+              <button
+                type="button"
+                className="tool-chip-btn"
+                aria-expanded={exportMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setExportMenuOpen((v) => !v)}
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Export</span>
+                <ChevronDown size={13} aria-hidden="true" />
+              </button>
+              {exportMenuOpen && (
+                <div className="export-dropdown" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleExportCsv();
+                      setExportMenuOpen(false);
+                    }}
+                  >
+                    <Download size={13} aria-hidden="true" /> Download CSV table
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleExportJson();
+                      setExportMenuOpen(false);
+                    }}
+                  >
+                    <Download size={13} aria-hidden="true" /> Save backup (JSON)
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      fileInputRef.current?.click();
+                    }}
+                  >
+                    <Upload size={13} aria-hidden="true" /> Load backup (JSON)
+                  </button>
+                </div>
+              )}
+            </div>
+            <input ref={fileInputRef} type="file" accept=".json,application/json" className="sr-only" onChange={handleImportJson} />
+          </div>
+        </div>
+        {importError && <div className="toolbar-err" role="alert">{importError}</div>}
+
+        {!isSimulatorMode ? (
+          <>
+            {/* Top KPI Strip */}
+            <div className="stats-grid tabular-nums">
+              <div className="card stat-card stat-card-info">
+                <span className="stat-label">{state.adModel.enabled ? 'TOTAL INFLOW' : 'GROSS REVENUE'}</span>
+                <span className={`stat-value ${financials.totalInflow > 0 ? 'text-accent' : ''}`}>{formatMoney(financials.totalInflow, currency.symbol)}</span>
+                {financials.taxCollected > 0 && (
+                  <span className="stat-sub">Excl. {formatMoney(financials.taxCollected, currency.symbol)} tax</span>
+                )}
+              </div>
+              <div className="card stat-card">
+                <span className="stat-label">AFTER FEES</span>
+                <span className={`stat-value ${financials.netRevenue > 0 ? 'text-success' : ''}`}>{formatMoney(financials.netRevenue, currency.symbol)}</span>
+                <span className={`stat-sub ${financials.totalFees > 0 ? 'text-warning' : ''}`}>Fees: -{formatMoney(financials.totalFees, currency.symbol)}</span>
+              </div>
+              <div className={`card stat-card ${financials.totalCost > financials.totalInflow && financials.totalCost > 0 ? 'stat-card-neg' : ''}`}>
+                <span className="stat-label">MONTHLY COSTS</span>
+                <span className={`stat-value ${financials.totalCost > 0 ? 'text-error' : ''}`}>{formatMoney(financials.totalCost, currency.symbol)}</span>
+                <span className="stat-sub">Free users: {formatMoney(financials.freeCost, currency.symbol)}</span>
+              </div>
+              <div className={`card stat-card ${financials.profit > 0 ? 'stat-card-pos' : financials.profit < 0 ? 'stat-card-neg' : 'stat-card-warn'}`}>
+                <span className="stat-label">NET PROFIT</span>
+                <span className={`stat-value ${financials.profit > 0 ? 'text-success' : financials.profit < 0 ? 'text-error' : 'text-warning'}`}>
+                  {financials.profit > 0 ? '+' : ''}
+                  {formatMoney(financials.profit, currency.symbol)}
+                </span>
+                {financials.upfrontAnnualCash > 0 && (
+                  <span className="stat-sub">Annual cash: {formatCompactMoney(financials.upfrontAnnualCash, currency.symbol)}</span>
+                )}
+              </div>
+              <div className={`card stat-card ${financials.margin > 15 ? 'stat-card-pos' : financials.margin >= 0 ? 'stat-card-warn' : 'stat-card-neg'}`}>
+                <span className="stat-label">NET MARGIN</span>
+                <span className={`stat-value ${financials.margin > 15 ? 'text-success' : financials.margin >= 0 ? 'text-warning' : 'text-error'}`}>
+                  {financials.margin.toFixed(2)}%
+                </span>
+                <span className="stat-sub">{financials.totalPaidUsers.toLocaleString()} paid ({financials.totalConversionPct.toFixed(1)}%)</span>
+              </div>
+            </div>
+
+            {/* Plain-English Verdict / Burndown Card right under KPIs */}
+            <div className={`card verdict-card verdict-${verdictSummary.tone}`} role="status">
+              <div className="verdict-head">
+                <span className="verdict-title-row">
+                  {verdictSummary.tone === 'pos' ? (
+                    <TrendingUp size={17} className="text-success" aria-hidden="true" />
+                  ) : verdictSummary.tone === 'neg' ? (
+                    <DollarSign size={17} className="text-error" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle size={17} className="text-warning" aria-hidden="true" />
+                  )}
+                  <span>
+                    {state.mode === 'total'
+                      ? 'Pre-Revenue Cost Check'
+                      : verdictSummary.tone === 'pos'
+                        ? 'Profitable Monthly Run Rate'
+                        : verdictSummary.tone === 'neutral'
+                          ? 'Break-Even Run Rate'
+                          : 'Burndown Warning'}
+                  </span>
+                </span>
+                <span className={`status-tag ${verdictSummary.tone === 'pos' ? 'pos' : verdictSummary.tone === 'neg' ? 'neg' : 'warn'}`}>
+                  {state.mode === 'total'
+                    ? 'Pre-Revenue'
+                    : verdictSummary.tone === 'pos'
+                      ? 'Profit'
+                      : verdictSummary.tone === 'neutral'
+                        ? 'Break-even'
+                        : 'Loss'}
+                </span>
+              </div>
+              <p className="verdict-headline">{verdictSummary.headline}</p>
+              <p className="verdict-detail">{verdictSummary.detail}</p>
+            </div>
+
+            {/* Financial Breakdown Chart */}
+            <div className="card chart-card">
+              <div className="chart-header">
+                <div className="chart-title">
+                  <BarChart3 size={16} aria-hidden="true" />
+                  <span>Monthly Financial Breakdown</span>
+                </div>
+                {state.mode === 'paid' && financials.breakEven && !financials.breakEven.unreachable && (
+                  <span className="breakeven-pill tabular-nums">
+                    <Target size={14} aria-hidden="true" />
+                    Break-even: {financials.breakEven.alreadyMet ? 'Met at 0%' : `${financials.breakEven.conversion.toFixed(2)}% (${financials.breakEven.users.toLocaleString()} users)`}
+                  </span>
+                )}
+              </div>
+              <div className="chart-container">
+                <Bar data={chartData} options={chartOptions} />
+              </div>
+            </div>
+
+            {/* Free-Tier Ad Offset Card (when enabled) */}
+            {state.adModel.enabled && (
+              <div className={`card free-ad-card ${financials.freeTierNetMargin >= 0 ? 'card-accent-pos' : 'card-accent-neg'}`}>
+                <div className="chart-header">
+                  <h2 className="panel-heading">Free-Tier Ad &amp; Sponsorship Offset</h2>
+                  <span className={`status-tag ${financials.freeTierNetMargin >= 0 ? 'pos' : 'neg'}`}>
+                    {financials.freeTierNetMargin >= 0 ? 'Ads cover free tier' : 'Net free subsidy'}
+                  </span>
+                </div>
+                <div className="mini-kpi-row tabular-nums">
+                  <div>
+                    <span className="stat-label">Ad Revenue</span>
+                    <div className="mini-kpi-val text-success">{formatMoney(financials.adRevenue, currency.symbol, 2)}</div>
+                  </div>
+                  <div>
+                    <span className="stat-label">Sponsorships</span>
+                    <div className={`mini-kpi-val ${financials.sponsorshipRevenue > 0 ? 'text-success' : ''}`}>{formatMoney(financials.sponsorshipRevenue, currency.symbol, 2)}</div>
+                  </div>
+                  <div>
+                    <span className="stat-label">Free-Tier Cost</span>
+                    <div className="mini-kpi-val text-error">-{formatMoney(financials.freeCost, currency.symbol, 2)}</div>
+                  </div>
+                  <div>
+                    <span className="stat-label">Free Net Margin</span>
+                    <div className={`mini-kpi-val ${financials.freeTierNetMargin >= 0 ? 'text-success' : 'text-error'}`}>
+                      {formatMoney(financials.freeTierNetMargin, currency.symbol, 2)} ({financials.adCoveragePct.toFixed(0)}% covered)
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Break-Even & Target Profit Banner */}
+            {state.mode === 'paid' && financials.breakEven && (
+              <div
+                className={`card goal-strip ${
+                  financials.breakEven.unreachable
+                    ? 'card-accent-neg'
+                    : financials.breakEven.alreadyMet || financials.profit >= 0
+                      ? 'card-accent-pos'
+                      : 'card-accent-info'
+                }`}
+              >
+                <div className="goal-block">
+                  <div className="panel-heading-row">
+                    <Target
+                      size={16}
+                      className={
+                        financials.breakEven.unreachable
+                          ? 'text-error'
+                          : financials.breakEven.alreadyMet || financials.profit >= 0
+                            ? 'text-success'
+                            : 'accent-icon'
+                      }
+                      aria-hidden="true"
+                    />
+                    <h2 className="panel-heading">Break-Even Analysis</h2>
+                    <span
+                      className={`status-tag ${
+                        financials.breakEven.unreachable
+                          ? 'neg'
+                          : financials.breakEven.alreadyMet || financials.profit >= 0
+                            ? 'pos'
+                            : 'warn'
+                      }`}
+                    >
+                      {financials.breakEven.unreachable
+                        ? 'Unreachable'
+                        : financials.breakEven.alreadyMet || financials.profit >= 0
+                          ? 'Reached'
+                          : 'Below target'}
+                    </span>
+                  </div>
+                  <p className="goal-text tabular-nums">
+                    {financials.breakEven.unreachable
+                      ? 'Unreachable under current pricing and unit costs (contribution margin per converted user is zero or negative).'
+                      : financials.breakEven.alreadyMet
+                        ? 'Your non-subscription revenue already covers fixed and baseline costs.'
+                        : `You need ${financials.breakEven.users.toLocaleString()} paid users (${financials.breakEven.conversion.toFixed(2)}% of ${state.totalUsers.toLocaleString()}) to hit ${currency.symbol}0 net profit.`}
+                  </p>
+                </div>
+                {financials.targetGoal && (
+                  <div className="goal-block goal-divider">
+                    <div className="panel-heading-row">
+                      <TrendingUp
+                        size={16}
+                        className={financials.targetGoal.unreachable ? 'text-error' : financials.profit >= state.targetProfit ? 'text-success' : 'accent-icon'}
+                        aria-hidden="true"
+                      />
+                      <h2 className="panel-heading">Target: {formatMoney(state.targetProfit, currency.symbol)}/mo Profit</h2>
+                      <span className={`status-tag ${financials.targetGoal.unreachable ? 'neg' : financials.profit >= state.targetProfit ? 'pos' : 'warn'}`}>
+                        {financials.targetGoal.unreachable ? 'Unreachable' : financials.profit >= state.targetProfit ? 'Hit' : 'Goal'}
+                      </span>
+                    </div>
+                    <p className="goal-text tabular-nums">
+                      {financials.targetGoal.unreachable
+                        ? 'Target exceeds 100% conversion of your current audience pool or has negative margin.'
+                        : `Requires ${financials.targetGoal.users.toLocaleString()} paid users (${financials.targetGoal.conversion.toFixed(2)}% conversion) at the current tier mix.`}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Expandable Per-Tier Breakdown Cards + Final Totals */}
+            {state.mode === 'paid' && (
+              <div className="card">
+                <button
+                  type="button"
+                  className="breakdown-toggle"
+                  aria-expanded={showBreakdown}
+                  onClick={() => setShowBreakdown((b) => !b)}
+                >
+                  <span className="chart-title">
+                    <Calculator size={16} className="accent-icon" aria-hidden="true" />
+                    <span>Revenue &amp; Cost Breakdown (By Segment)</span>
+                  </span>
+                  {showBreakdown ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                </button>
+                {showBreakdown && (
+                  <div className="breakdown-cards-list tabular-nums">
+                    <div className={`breakdown-segment-card ${financials.freeTierNetMargin >= 0 ? 'seg-pos' : 'seg-neg'}`}>
+                      <div className="breakdown-seg-name">
+                        <strong>Free Users ({state.isBaselineCostsForAll ? 'Base pool' : 'Non-paying'})</strong>
+                        <span>{financials.freeUsersToCharge.toLocaleString()} billable users</span>
+                      </div>
+                      <div className="breakdown-metric">
+                        <span className="breakdown-metric-label">Revenue</span>
+                        <span className={`breakdown-metric-val ${financials.adRevenue > 0 ? 'text-success' : ''}`}>
+                          {formatMoney(financials.adRevenue, currency.symbol, 2)}
+                        </span>
+                      </div>
+                      <div className="breakdown-metric">
+                        <span className="breakdown-metric-label">Cost</span>
+                        <span className={`breakdown-metric-val ${financials.freeCost > 0 ? 'text-error' : ''}`}>
+                          {financials.freeCost > 0 ? formatMoney(financials.freeCost, currency.symbol, 2) : `${currency.symbol}0`}
+                        </span>
+                      </div>
+                      <div className="breakdown-metric">
+                        <span className="breakdown-metric-label">Profit</span>
+                        <span className={`breakdown-metric-val ${financials.freeTierNetMargin >= 0 ? 'text-success' : 'text-error'}`}>
+                          {financials.freeTierNetMargin > 0 ? '+' : ''}
+                          {formatMoney(financials.freeTierNetMargin, currency.symbol, 2)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {financials.planBreakdowns.map((p) => (
+                      <div key={p.id} className={`breakdown-segment-card ${p.profit >= 0 ? 'seg-pos' : 'seg-neg'}`}>
+                        <div className="breakdown-seg-name">
+                          <strong>{p.name} ({p.conversionRate.toFixed(1)}%)</strong>
+                          <span>{p.users.toLocaleString()} users active</span>
+                        </div>
+                        <div className="breakdown-metric">
+                          <span className="breakdown-metric-label">Revenue</span>
+                          <span className={`breakdown-metric-val ${p.revenue > 0 ? 'text-success' : ''}`}>
+                            {formatMoney(p.revenue, currency.symbol, 2)}
+                          </span>
+                        </div>
+                        <div className="breakdown-metric">
+                          <span className="breakdown-metric-label">Cost (Op + Fee)</span>
+                          <span className={`breakdown-metric-val ${p.usageCost + p.fees > 0 ? 'text-error' : ''}`}>
+                            {formatMoney(p.usageCost + p.fees, currency.symbol, 2)}
+                          </span>
+                        </div>
+                        <div className="breakdown-metric">
+                          <span className="breakdown-metric-label">Profit ({p.unitMarginPct.toFixed(0)}%)</span>
+                          <span className={`breakdown-metric-val ${p.profit >= 0 ? 'text-success' : 'text-error'}`}>
+                            {p.profit > 0 ? '+' : ''}
+                            {formatMoney(p.profit, currency.symbol, 2)}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+
+                    <div className="breakdown-totals-card">
+                      <div className="breakdown-seg-name">
+                        <strong>FINAL TOTALS</strong>
+                        <span>Combined monthly metrics</span>
+                      </div>
+                      <div className="breakdown-metric">
+                        <span className="breakdown-metric-label">Tot. Revenue</span>
+                        <span className={`breakdown-metric-val ${financials.totalInflow > 0 ? 'text-success' : ''}`}>
+                          {formatMoney(financials.totalInflow, currency.symbol, 2)}
+                        </span>
+                      </div>
+                      <div className="breakdown-metric">
+                        <span className="breakdown-metric-label">Fees &amp; Op Cost</span>
+                        <div className="breakdown-sub-lines">
+                          <span className="text-warning">Fees: {formatMoney(financials.totalFees, currency.symbol, 2)}</span>
+                          <span className="text-error">Ops: {formatMoney(financials.freeCost + financials.paidUsageCost + financials.expenses, currency.symbol, 2)}</span>
+                        </div>
+                      </div>
+                      <div className="breakdown-metric">
+                        <span className="breakdown-metric-label">Net Profit</span>
+                        <span className={`breakdown-metric-val ${financials.profit > 0 ? 'text-success' : financials.profit < 0 ? 'text-error' : 'text-warning'}`}>
+                          {financials.profit > 0 ? '+' : ''}
+                          {formatMoney(financials.profit, currency.symbol, 2)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Unit Economics Strip (when toggled on) */}
+            {isAdvancedMetricsOpen && state.mode === 'paid' && (
+              <div className="stats-grid-3 tabular-nums">
+                <div className={`card stat-card ${financials.ltv > 0 ? 'stat-card-pos' : ''}`}>
+                  <span className="stat-label">MARGIN-ADJUSTED LTV</span>
+                  <span className={`stat-value ${financials.ltv > 0 ? 'text-success' : ''}`}>{formatMoney(financials.ltv, currency.symbol)}</span>
+                  <span className="stat-sub">Revenue LTV: {formatMoney(financials.ltvRevenue, currency.symbol)}</span>
+                </div>
+                <div className={`card stat-card ${financials.ltvCacRatio >= 3 ? 'stat-card-pos' : financials.ltvCacRatio >= 1 ? 'stat-card-warn' : 'stat-card-neg'}`}>
+                  <span className="stat-label">LTV / CAC RATIO</span>
+                  <span className={`stat-value ${financials.ltvCacRatio >= 3 ? 'text-success' : financials.ltvCacRatio >= 1 ? 'text-warning' : 'text-error'}`}>
+                    {financials.ltvCacRatio.toFixed(2)}x
+                  </span>
+                  <span className="stat-sub">CAC: {formatMoney(state.cac, currency.symbol)}</span>
+                </div>
+                <div className={`card stat-card ${financials.paybackPeriod === Infinity || financials.paybackPeriod > 18 ? 'stat-card-neg' : financials.paybackPeriod <= 12 ? 'stat-card-pos' : 'stat-card-warn'}`}>
+                  <span className="stat-label">PAYBACK PERIOD</span>
+                  <span className={`stat-value ${financials.paybackPeriod === Infinity || financials.paybackPeriod > 18 ? 'text-error' : financials.paybackPeriod <= 12 ? 'text-success' : 'text-warning'}`}>
+                    {financials.paybackPeriod === Infinity ? 'Unreach.' : `${financials.paybackPeriod.toFixed(1)} mo`}
+                  </span>
+                  <span className="stat-sub">Based on unit margin</span>
+                </div>
+              </div>
+            )}
+
+            {/* Strategic Recommendations / Model Observations */}
+            {recommendations.length > 0 ? (
+              <div className="card recs-card">
+                <div className="panel-heading-row recs-head">
+                  <Lightbulb size={18} className="text-warning" aria-hidden="true" />
+                  <h2 className="panel-heading">Strategic Recommendations</h2>
+                </div>
+                <div className="recs-list">
+                  {recommendations.map((rec, i) => (
+                    <div key={i} className={`rec-item ${rec.priority === 'High' ? 'rec-high' : 'rec-medium'}`}>
+                      <div>
+                        <div className="rec-title">{rec.title}</div>
+                        <p className="rec-body">{rec.text}</p>
+                      </div>
+                      <span className={`status-tag ${rec.priority === 'High' ? 'neg' : 'warn'}`}>{rec.priority} Priority</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              state.mode === 'paid' && financials.profit > 0 && (
+                <div className="card recs-card card-accent-pos">
+                  <div className="panel-heading-row">
+                    <CheckCircle2 size={18} className="text-success" aria-hidden="true" />
+                    <h2 className="panel-heading">Healthy Unit Economics</h2>
+                    <span className="status-tag pos">Profitable</span>
+                  </div>
+                  <p className="rec-body" style={{ marginTop: '0.45rem' }}>
+                    Your current configuration generates a positive monthly net profit with at least 25% unit margin across every paid tier.
+                  </p>
+                </div>
+              )
+            )}
+
+            {/* Static Cross-Currency Converter */}
+            <div className="card converter-card">
+              <div className="chart-header">
+                <div className="panel-heading-row">
+                  <DollarSign size={18} className="text-success" aria-hidden="true" />
+                  <h2 className="panel-heading">Quick Currency Conversion</h2>
+                </div>
+                <label htmlFor="v1-target-cur" className="sr-only">Target currency</label>
+                <select
+                  id="v1-target-cur"
+                  className="converter-select"
+                  value={state.targetCurrencyCode}
+                  onChange={(e) => updateField('targetCurrencyCode', e.target.value)}
+                >
+                  {CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} ({c.symbol})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="currency-grid tabular-nums">
+                {[
+                  { label: 'Total Inflow', val: financials.totalInflow, cls: '', isNet: false },
+                  { label: 'Commission / Fees', val: financials.totalFees, cls: 'text-error', isNet: false },
+                  { label: 'Net Revenue', val: financials.netRevenue, cls: 'text-success', isNet: false },
+                  { label: 'Total Cost', val: financials.totalCost, cls: 'text-error', isNet: false },
+                  { label: 'Net Profit', val: financials.profit, cls: financials.profit >= 0 ? 'text-success' : 'text-error', isNet: true },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className={`converter-cell ${item.isNet ? `converter-cell-net ${financials.profit >= 0 ? 'pos' : 'neg'}` : ''}`}
+                  >
+                    <div className={`stat-label ${item.isNet ? (financials.profit >= 0 ? 'text-success' : 'text-error') : ''}`}>
+                      {item.label}
+                    </div>
+                    <div className={`converter-val ${item.cls}`}>
+                      {item.isNet && financials.profit > 0 ? '+' : ''}
+                      {formatMoney(convertCurrency(item.val, currency.code, targetCurrency.code), targetCurrency.symbol, 2)}
                     </div>
                   </div>
                 ))}
               </div>
-            )}
-
-            <div className="input-group">
-              <label>Free Usage (units)</label>
-              <input type="number" min="0" value={freeUsage || ''} onChange={(e) => setFreeUsage(Math.max(0, parseFloat(e.target.value) || 0))} />
-            </div>
-
-            <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', paddingTop: '20px' }}>
-              <label style={{ fontWeight: '700', color: 'white', marginBottom: '15px', display: 'block' }}>Fixed Expenses (Monthly)</label>
-              <div className="input-group">
-                <label><Zap size={14} /> Marketing / Ads ({currency.symbol})</label>
-                <input type="number" min="0" value={expenses.marketing || ''} onChange={(e) => handleExpenseChange('marketing', parseFloat(e.target.value) || 0)} />
-              </div>
-              <div className="input-group">
-                <label><Settings size={14} /> Servers & Tools ({currency.symbol})</label>
-                <input type="number" min="0" value={expenses.other || ''} onChange={(e) => handleExpenseChange('other', parseFloat(e.target.value) || 0)} />
-              </div>
-            </div>
-
-            <div className="input-group">
-              <label>Platform Commission (%)</label>
-              <select 
-                value={isCustomCommission ? 'custom' : commissionRate} 
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === 'custom') {
-                    setIsCustomCommission(true);
-                    setIsEditingCustom(true);
-                  } else {
-                    setIsCustomCommission(false);
-                    setIsEditingCustom(false);
-                    const rate = parseFloat(val);
-                    setCommissionRate(rate);
-                    if (rate === 15) setCommissionName('PlayStore');
-                    if (rate === 30) setCommissionName('AppStore');
-                    if (rate === 2.9) setCommissionName('Stripe');
-                    if (rate === 2) setCommissionName('Razorpay');
-                    if (rate === 0) setCommissionName('None');
-                  }
-                }}
-              >
-                <option value="15">PlayStore (15%)</option>
-                <option value="30">AppStore (30%)</option>
-                <option value="2.9">Stripe (2.9%)</option>
-                <option value="2">Razorpay (2%)</option>
-                <option value="0">None (0%)</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
-
-            {/* Advanced Toggle */}
-            <div style={{ borderTop: '1px solid var(--glass-border)', margin: '20px 0', padding: '20px 0' }}>
-              <div 
-                onClick={() => setIsAdvancedMode(!isAdvancedMode)}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', opacity: isAdvancedMode ? 1 : 0.6 }}
-              >
-                <label style={{ margin: 0, fontWeight: '700', color: 'white', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                  <Settings size={14} className={isAdvancedMode ? 'text-success' : ''} />
-                  Advanced Analysis
-                </label>
-                <div style={{ width: '32px', height: '18px', background: isAdvancedMode ? 'var(--success-color)' : 'rgba(255,255,255,0.1)', borderRadius: '10px', position: 'relative', transition: 'var(--transition)' }}>
-                  <div style={{ width: '14px', height: '14px', background: 'white', borderRadius: '50%', position: 'absolute', top: '2px', left: isAdvancedMode ? '16px' : '2px', transition: 'var(--transition)' }}></div>
-                </div>
-              </div>
-
-              {isAdvancedMode && (
-                <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                  <div className="input-group">
-                    <label>Monthly Churn Rate (%)</label>
-                    <input type="number" min="0" value={churnRate || ''} onChange={(e) => setChurnRate(Math.max(0, parseFloat(e.target.value) || 0))} step="0.1" />
-                  </div>
-                  <div className="input-group">
-                    <label>Marketing CAC ({currency.symbol} / user)</label>
-                    <input type="number" min="0" value={cac || ''} onChange={(e) => setCac(Math.max(0, parseFloat(e.target.value) || 0))} />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Scenario Workshop Toggle */}
-            <div style={{ borderTop: '1px solid var(--glass-border)', padding: '20px 0' }}>
-              <div 
-                onClick={() => setIsSimulatorMode(!isSimulatorMode)}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', opacity: isSimulatorMode ? 1 : 0.6 }}
-              >
-                <label style={{ margin: 0, fontWeight: '700', color: 'white', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                  <Calculator size={14} className={isSimulatorMode ? 'text-secondary' : ''} />
-                  Scenario Workshop
-                </label>
-                <div style={{ width: '32px', height: '18px', background: isSimulatorMode ? 'var(--accent-color)' : 'rgba(255,255,255,0.1)', borderRadius: '10px', position: 'relative', transition: 'var(--transition)' }}>
-                  <div style={{ width: '14px', height: '14px', background: 'white', borderRadius: '50%', position: 'absolute', top: '2px', left: isSimulatorMode ? '16px' : '2px', transition: 'var(--transition)' }}></div>
-                </div>
-              </div>
-              <p style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginTop: '8px', fontStyle: 'italic', lineHeight: '1.4' }}>
-                Enable split-screen predictive modeling to test business changes.
+              <p className="field-hint converter-note">
+                Converted from {currency.code} to {targetCurrency.code} using static reference rates (no live FX API).
               </p>
             </div>
           </>
         ) : (
-          <div className="simulator-controls" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-            <button 
-              onClick={() => setIsSimulatorMode(false)}
-              className="mode-btn"
-              style={{ padding: '8px 12px', fontSize: '0.8rem', background: 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '15px' }}
-            >
-              <ArrowLeft size={14} /> Back to Dashboard
-            </button>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <label style={{ fontWeight: '800', color: 'white', margin: 0 }}>Simulation Controls</label>
-              <button 
-                onClick={() => { setSimPriceChange(0); setSimConvChange(0); setSimChurnChange(0); setSimGrowth(0); setSimInfraScale(0); setSimCostReduction(0); }}
-                style={{ background: 'transparent', border: 'none', color: 'var(--accent-color)', fontSize: '0.7rem', fontWeight: '700', cursor: 'pointer' }}
-              >
-                RESET ALL
-              </button>
-            </div>
-
-            <div className="input-group">
-              <div className="control-label">
-                <span>User Growth</span>
-                <span style={{ color: simGrowth >= 0 ? 'var(--success-color)' : 'var(--error-color)' }}>{simGrowth > 0 ? '+' : ''}{simGrowth}%</span>
-              </div>
-              <input type="range" className="sim-slider" min="-50" max="500" step="10" value={simGrowth} onChange={(e) => setSimGrowth(parseInt(e.target.value))} />
-            </div>
-
-            <div className="input-group">
-              <div className="control-label">
-                <span>Price Shift</span>
-                <span style={{ color: simPriceChange >= 0 ? 'var(--success-color)' : 'var(--error-color)' }}>{simPriceChange > 0 ? '+' : ''}{simPriceChange}%</span>
-              </div>
-              <input type="range" className="sim-slider" min="-50" max="100" step="5" value={simPriceChange} onChange={(e) => setSimPriceChange(parseInt(e.target.value))} />
-            </div>
-
-            <div className="input-group">
-              <div className="control-label">
-                <span>Conversion Shift</span>
-                <span style={{ color: simConvChange >= 0 ? 'var(--success-color)' : 'var(--error-color)' }}>{simConvChange > 0 ? '+' : ''}{simConvChange}%</span>
-              </div>
-              <input type="range" className="sim-slider" min="-50" max="50" step="1" value={simConvChange} onChange={(e) => setSimConvChange(parseInt(e.target.value))} />
-            </div>
-
-            <div className="input-group">
-              <div className="control-label">
-                <span>Cost Reduction (Scale)</span>
-                <span style={{ color: 'var(--success-color)' }}>{simCostReduction}%</span>
-              </div>
-              <input type="range" className="sim-slider" min="0" max="80" step="5" value={simCostReduction} onChange={(e) => setSimCostReduction(parseInt(e.target.value))} />
-            </div>
-
-            <div className="input-group">
-              <div className="control-label">
-                <span>Infra Scaling Penalty</span>
-                <span style={{ color: 'var(--warning-color)' }}>{simInfraScale}%</span>
-              </div>
-              <input type="range" className="sim-slider" min="0" max="100" step="10" value={simInfraScale} onChange={(e) => setSimInfraScale(parseInt(e.target.value))} />
-              <p style={{ fontSize: '0.6rem', color: 'var(--text-secondary)', marginTop: '-15px' }}>Extra infra cost per 10% user growth</p>
-            </div>
-          </div>
-        )}
-      </aside>
-
-      {/* Main Content */}
-      <main className="main-content">
-
-
-        {!isSimulatorMode ? (
-          <>
-            {/* Top Cards */}
-        <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
-          <div className="card stat-card">
-            <span className="stat-label">GROSS REVENUE</span>
-            <span className="stat-value">{currency.symbol}{financials.revenue.toLocaleString()}</span>
-          </div>
-          <div className="card stat-card">
-            <span className="stat-label">NET REVENUE</span>
-            <span className="stat-value text-secondary">{currency.symbol}{financials.netRevenue.toLocaleString()}</span>
-          </div>
-          <div className="card stat-card">
-            <span className="stat-label">TOTAL BURN (OP + FIX)</span>
-            <span className="stat-value">{currency.symbol}{financials.totalCost.toLocaleString()}</span>
-          </div>
-          <div className="card stat-card">
-            <span className="stat-label">NET PROFIT</span>
-            <span className={`stat-value ${
-              financials.profit > 0 ? 'text-success' : 
-              financials.profit < 0 ? 'text-error' : 
-              'text-warning'
-            }`}>
-              {currency.symbol}{financials.profit.toLocaleString()}
-            </span>
-          </div>
-          <div className="card stat-card">
-            <span className="stat-label">NET MARGIN (%)</span>
-            <span className={`stat-value ${
-              financials.margin > 15 ? 'text-success' : 
-              financials.margin >= 0 ? 'text-warning' : 
-              'text-error'
-            }`}>
-              {financials.margin.toFixed(2)}%
-            </span>
-          </div>
-        </div>
-
-        <div className="card chart-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <div className="stat-label"><BarChart3 size={16} /> Financial Breakdown</div>
-            {mode === 'paid' && breakEven && !breakEven.unreachable && (
-              <div className="strategy-title" style={{ margin: 0, fontSize: '0.8rem', color: '#6366f1' }}>
-                <Target size={14} /> Break-even: {breakEven.conversion}% total conversion
-              </div>
-            )}
-          </div>
-          <div className="chart-container">
-            <Bar data={chartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
-          </div>
-        </div>
-
-        {mode === 'paid' && (
-          <div className="card" style={{ marginBottom: '1.5rem', cursor: 'pointer' }} onClick={() => setShowBreakdown(!showBreakdown)}>
-            <div className="stat-label" style={{ marginBottom: showBreakdown ? '1rem' : '0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Calculator size={16} /> Revenue & Cost Separately (Breakdown)
-              </div>
-              <div style={{ color: 'var(--text-secondary)' }}>
-                {showBreakdown ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-              </div>
-            </div>
-            {showBreakdown && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} onClick={(e) => e.stopPropagation()}>
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', background: 'rgba(255,255,255,0.02)', padding: '10px 15px', borderRadius: '8px', border: '1px solid var(--glass-border)', fontSize: '0.85rem' }}>
-                <div>
-                  <div style={{ fontWeight: '700', color: 'white' }}>Free Users</div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{financials.freeUsersToCharge?.toLocaleString()} users counted</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Revenue</div>
-                  <div style={{ fontWeight: '600', color: 'white' }}>{currency.symbol}0</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Cost</div>
-                  <div style={{ fontWeight: '600', color: '#ef4444' }}>{currency.symbol}{Math.round(financials.freeCost || 0).toLocaleString()}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit</div>
-                  <div style={{ fontWeight: '600', color: '#ef4444' }}>-{currency.symbol}{Math.round(financials.freeCost || 0).toLocaleString()}</div>
-                </div>
-              </div>
-              
-              {financials.planBreakdowns?.map(plan => (
-                <div key={plan.id} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', background: 'rgba(255,255,255,0.02)', padding: '10px 15px', borderRadius: '8px', border: '1px solid var(--glass-border)', fontSize: '0.85rem' }}>
-                  <div>
-                    <div style={{ fontWeight: '700', color: 'white' }}>{plan.name}</div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{plan.users.toLocaleString()} users active</div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Revenue</div>
-                    <div style={{ fontWeight: '600', color: '#10b981' }}>{currency.symbol}{Math.round(plan.revenue).toLocaleString()}</div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Cost (Op + Comm)</div>
-                    <div style={{ fontWeight: '600', color: '#ef4444' }}>{currency.symbol}{Math.round(plan.cost).toLocaleString()}</div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit</div>
-                    <div style={{ fontWeight: '600', color: plan.profit >= 0 ? '#10b981' : '#ef4444' }}>
-                      {plan.profit >= 0 ? '+' : ''}{currency.symbol}{Math.round(plan.profit).toLocaleString()}
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', background: 'rgba(99, 102, 241, 0.1)', padding: '12px 15px', borderRadius: '8px', border: '1px solid rgba(99, 102, 241, 0.3)', fontSize: '0.85rem', marginTop: '5px' }}>
-                <div>
-                  <div style={{ fontWeight: '800', color: 'white', textTransform: 'uppercase', letterSpacing: '1px' }}>Final Totals</div>
-                  <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>Aggregated separate metrics</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Tot. Revenue</div>
-                  <div style={{ fontWeight: '800', color: '#10b981' }}>{currency.symbol}{Math.round(financials.revenue).toLocaleString()}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Fees & Op Cost</div>
-                  <div style={{ fontWeight: '700', color: '#ef4444', fontSize: '0.75rem' }}>
-                    Fees: {currency.symbol}{Math.round(financials.commission).toLocaleString()}<br/>
-                    Ops: {currency.symbol}{Math.round(financials.serverCost).toLocaleString()}
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Net Profit</div>
-                  <div style={{ fontWeight: '900', color: financials.profit >= 0 ? '#10b981' : '#ef4444', fontSize: '1.1rem' }}>
-                    {financials.profit >= 0 ? '+' : ''}{currency.symbol}{Math.round(financials.profit).toLocaleString()}
-                  </div>
-                </div>
-              </div>
-            </div>
-            )}
-          </div>
-        )}
-
-        {isSimulatorMode && (
-          <div className="card" style={{ background: 'linear-gradient(145deg, rgba(99, 102, 241, 0.05), rgba(16, 185, 129, 0.02))', border: '1px solid rgba(99, 102, 241, 0.2)', marginBottom: '1.5rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <TrendingUp size={20} color="#6366f1" />
-                <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>Scenario Simulator</h3>
-              </div>
-              <button 
-                onClick={() => { setSimPriceChange(0); setSimConvChange(0); setSimChurnChange(0); }}
-                style={{ background: 'rgba(255,255,255,0.05)', border: 'none', padding: '4px 12px', borderRadius: '4px', color: 'var(--text-secondary)', fontSize: '0.75rem', cursor: 'pointer' }}
-              >
-                Reset
-              </button>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', marginBottom: '1.5rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                <div className="input-group">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-                    <label style={{ fontSize: '0.75rem' }}>Price Hike / Discount</label>
-                    <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simPriceChange >= 0 ? '#10b981' : '#ef4444' }}>
-                      {simPriceChange > 0 ? '+' : ''}{simPriceChange}%
-                    </span>
-                  </div>
-                  <input 
-                    type="range" min="-50" max="100" step="5" 
-                    value={simPriceChange} 
-                    onChange={(e) => setSimPriceChange(parseInt(e.target.value))}
-                    style={{ width: '100%', height: '4px', accentColor: '#6366f1' }}
-                  />
-                </div>
-                <div className="input-group">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-                    <label style={{ fontSize: '0.75rem' }}>Conversion Shift</label>
-                    <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simConvChange >= 0 ? '#10b981' : '#ef4444' }}>
-                      {simConvChange > 0 ? '+' : ''}{simConvChange}%
-                    </span>
-                  </div>
-                  <input 
-                    type="range" min="-50" max="50" step="5" 
-                    value={simConvChange} 
-                    onChange={(e) => setSimConvChange(parseInt(e.target.value))}
-                    style={{ width: '100%', height: '4px', accentColor: '#10b981' }}
-                  />
-                </div>
-                <div className="input-group">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-                    <label style={{ fontSize: '0.75rem' }}>Churn Rate Shift</label>
-                    <span style={{ fontSize: '0.75rem', fontWeight: '800', color: simChurnChange <= 0 ? '#10b981' : '#ef4444' }}>
-                      {simChurnChange > 0 ? '+' : ''}{simChurnChange}%
-                    </span>
-                  </div>
-                  <input 
-                    type="range" min="-50" max="100" step="5" 
-                    value={simChurnChange} 
-                    onChange={(e) => setSimChurnChange(parseInt(e.target.value))}
-                    style={{ width: '100%', height: '4px', accentColor: '#f59e0b' }}
-                  />
-                </div>
-              </div>
-
-              <div className="card" style={{ background: 'rgba(0,0,0,0.2)', padding: '15px' }}>
-                <h4 style={{ margin: '0 0 10px 0', fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Projected Impact</h4>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                    <span color="var(--text-secondary)">Net Profit</span>
-                    <span style={{ color: projectedFinancials?.profit >= financials.profit ? '#10b981' : '#ef4444', fontWeight: '800' }}>
-                      {currency.symbol}{Math.round(projectedFinancials?.profit || 0).toLocaleString()}
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                    <span color="var(--text-secondary)">Monthly Revenue</span>
-                    <span style={{ color: 'white', fontWeight: '600' }}>
-                      {currency.symbol}{Math.round(projectedFinancials?.revenue || 0).toLocaleString()}
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                    <span color="var(--text-secondary)">Customer LTV</span>
-                    <span style={{ color: (projectedFinancials?.ltv || 0) >= (insights.ltv || 0) ? '#10b981' : '#ef4444', fontWeight: '600' }}>
-                      {currency.symbol}{Math.round(projectedFinancials?.ltv || 0).toLocaleString()}
-                    </span>
-                  </div>
-                  <div style={{ borderTop: '1px solid var(--glass-border)', marginTop: '5px', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Profit Delta</span>
-                    <span style={{ fontSize: '1rem', fontWeight: '900', color: (projectedFinancials?.deltaProfit || 0) >= 0 ? '#10b981' : '#ef4444' }}>
-                      {(projectedFinancials?.deltaProfit || 0) >= 0 ? '+' : ''}
-                      {currency.symbol}{Math.round(projectedFinancials?.deltaProfit || 0).toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <p style={{ margin: 0, fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic', opacity: isSimulatorMode ? 1 : 0.6 }}>
-              *Calculations based on weighted average. Enable "Scenario Workshop" in the sidebar for full comparative analysis.
-            </p>
-          </div>
-        )}
-
-        {mode === 'paid' && breakEven && (
-          <div className="card" style={{ borderLeft: '4px solid #6366f1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
-            <div>
-              <div className="strategy-title" style={{ marginBottom: '4px' }}><Target size={18} color="#6366f1" /> Break-even Analysis</div>
-              <div className="strategy-text">
-                {breakEven.unreachable ? (
-                  "Your current pricing/cost structure cannot reach break-even. Contribution margin is negative."
-                ) : (
-                  <>To cover all fixed expenses ({currency.symbol}{financials.expenses.toLocaleString()}) and operational costs, you need a total of <strong>{breakEven.users.toLocaleString()} users</strong> at your current conversion mix.</>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div className="card strategy-card" style={{ borderLeftColor: financials.profit >= 0 ? '#10b981' : '#ef4444', marginBottom: '1.5rem' }}>
-          <div className="strategy-title">
-            <DollarSign size={20} color={financials.profit >= 0 ? '#10b981' : '#ef4444'} /> 
-            {financials.profit >= 0 ? "Profitable Strategy" : "Burndown Warning"}
-          </div>
-          <div className="strategy-text">
-            {financials.profit >= 0 
-              ? `You are currently generating ₹${financials.profit.toLocaleString()} in net profit after all expenses.`
-              : `Your current configuration results in a monthly loss of ₹${Math.abs(financials.profit).toLocaleString()}.`
-            }
-          </div>
-          <div style={{ marginTop: '10px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Breakdown: Revenue ({currency.symbol}{financials.revenue.toLocaleString()}) - Op Costs (₹{financials.opCost.toLocaleString()}) - Fixed Expenses (₹{financials.expenses.toLocaleString()})
-          </div>
-        </div>
-
-        {/* Advanced Section: Unit Economics & Sensitivity */}
-        {isAdvancedMode && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', marginBottom: '1.5rem' }}>
-            <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-              <div className="card stat-card" style={{ padding: '1rem', borderTop: '2px solid var(--accent-color)' }}>
-                <span className="stat-label">LIFETIME VALUE (LTV)</span>
-                <span className="stat-value text-success">{currency.symbol}{insights.ltv.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-              </div>
-              <div className="card stat-card" style={{ padding: '1rem', borderTop: '2px solid var(--accent-color)' }}>
-                <span className="stat-label">LTV / CAC RATIO</span>
-                <span className={`stat-value ${insights.ltvCacRatio > 3 ? 'text-success' : 'text-warning'}`}>
-                  {insights.ltvCacRatio.toFixed(2)}x
-                </span>
-              </div>
-              <div className="card stat-card" style={{ padding: '1rem', borderTop: '2px solid var(--accent-color)' }}>
-                <span className="stat-label">PAYBACK PERIOD</span>
-                <span className="stat-value text-secondary">
-                  {insights.paybackPeriod === Infinity ? '∞' : `${insights.paybackPeriod.toFixed(1)} mo`}
-                </span>
-              </div>
-            </div>
-
-            <div className="card">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
-                <TrendingUp size={16} color="var(--accent-color)" />
-                <h3 style={{ margin: 0, fontSize: '0.9rem', color: 'white' }}>Sensitivity Analysis (What-If)</h3>
-              </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                <thead>
-                  <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--glass-border)' }}>
-                    <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Variation (%)</th>
-                    <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Estimated Profit / Loss ({currency.symbol})</th>
-                    <th style={{ padding: '8px', color: 'var(--text-secondary)' }}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sensitivityData && sensitivityData.map((row, idx) => (
-                    <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.02)' }}>
-                      <td style={{ padding: '8px', color: 'white', fontWeight: '600' }}>{row.variation > 0 ? `+${row.variation}` : row.variation}%</td>
-                      <td style={{ padding: '8px' }}>{currency.symbol}{Math.round(row.profit).toLocaleString()}</td>
-                      <td style={{ padding: '8px' }}>
-                        <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: '4px', background: row.profit >= 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)', color: row.profit >= 0 ? '#10b981' : '#ef4444' }}>
-                          {row.profit >= 0 ? 'Profitable' : 'Loss'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p style={{ marginTop: '1rem', fontSize: '0.7rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
-                *This simulates varying Conversion and Unit Costs simultaneously.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Strategic Recommendations */}
-        {insights.tips.length > 0 && (
-          <div className="card" style={{ borderLeft: '4px solid #f59e0b' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
-              <Lightbulb size={24} className="text-warning" />
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '800' }}>Strategic Recommendations</h3>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-              {insights.tips.map((insight, idx) => (
-                <div key={idx} style={{ padding: '15px', borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--glass-border)', position: 'relative' }}>
-                  <div style={{ position: 'absolute', top: '10px', right: '10px', fontSize: '0.65rem', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', background: insight.priority === 'High' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(255, 255, 255, 0.05)', color: insight.priority === 'High' ? '#ef4444' : '#94a3b8', border: '1px solid currentColor' }}>
-                    {insight.priority} Priority
-                  </div>
-                  <div style={{ fontWeight: '800', color: 'white', fontSize: '1rem', width: '90%', marginBottom: '6px' }}>{insight.text}</div>
-                  <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-                    {insight.advice}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-          {/* Quick Currency Converter */}
-          <div className="card" style={{ marginTop: '1.5rem', background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.05), rgba(99, 102, 241, 0.05))', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <DollarSign size={20} color="#10b981" />
-                <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>Quick Currency Conversion</h3>
-              </div>
-              <select 
-                value={targetCurrency.code}
-                onChange={(e) => setTargetCurrency(CURRENCIES.find(c => c.code === e.target.value) || CURRENCIES[0])}
-                style={{ padding: '6px 12px', borderRadius: '6px', background: 'rgba(0,0,0,0.3)', border: '1px solid var(--glass-border)', color: 'white', outline: 'none' }}
-              >
-                {CURRENCIES.map(c => (
-                  <option key={c.code} value={c.code} style={{ background: '#1e1e2d', color: 'white' }}>{c.code} ({c.symbol})</option>
-                ))}
-              </select>
-            </div>
-            
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
-              <div style={{ padding: '10px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
-                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>GROSS REVENUE</div>
-                <div style={{ fontWeight: '700', color: 'white' }}>{targetCurrency.symbol}{((financials.revenue / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
-              </div>
-              <div style={{ padding: '10px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
-                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>COMMISSION</div>
-                <div style={{ fontWeight: '700', color: '#ef4444' }}>{targetCurrency.symbol}{((financials.commission / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
-              </div>
-              <div style={{ padding: '10px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
-                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>GROSS PROFIT (NET REV)</div>
-                <div style={{ fontWeight: '700', color: '#10b981' }}>{targetCurrency.symbol}{((financials.netRevenue / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
-              </div>
-              <div style={{ padding: '10px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
-                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>TOTAL COST</div>
-                <div style={{ fontWeight: '700', color: '#ef4444' }}>{targetCurrency.symbol}{((financials.totalCost / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
-              </div>
-              <div style={{ padding: '10px', background: 'rgba(16, 185, 129, 0.1)', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-                <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>NET PROFIT</div>
-                <div style={{ fontWeight: '900', color: financials.profit >= 0 ? '#10b981' : '#ef4444' }}>{targetCurrency.symbol}{((financials.profit / EXCHANGE_RATES[currency.code]) * EXCHANGE_RATES[targetCurrency.code]).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
-              </div>
-            </div>
-            <p style={{ margin: '10px 0 0 0', fontSize: '0.65rem', color: 'var(--text-secondary)', fontStyle: 'italic', textAlign: 'right' }}>
-              *Converted from {currency.code} to {targetCurrency.code} using standard static rates.
-            </p>
-          </div>
-        </>
-        ) : (
-          <div style={{ display: 'contents' }}>
-            {/* Baseline Column */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <div className="sim-split-grid">
+            <div className="sim-column">
               <div className="comparative-header">Baseline (Current)</div>
-              
-              <div className="card stat-card" style={{ borderLeft: '4px solid var(--text-secondary)' }}>
+              <div className={`card stat-card ${financials.profit > 0 ? 'stat-card-pos' : financials.profit < 0 ? 'stat-card-neg' : 'stat-card-warn'}`}>
                 <span className="stat-label">Net Profit</span>
-                <span className={`stat-value ${financials.profit >= 0 ? 'text-success' : 'text-error'}`}>{currency.symbol}{Math.round(financials.profit).toLocaleString()}</span>
+                <span className={`stat-value tabular-nums ${financials.profit > 0 ? 'text-success' : financials.profit < 0 ? 'text-error' : 'text-warning'}`}>
+                  {financials.profit > 0 ? '+' : ''}
+                  {formatMoney(financials.profit, currency.symbol)}
+                </span>
               </div>
-              <div className="card stat-card">
-                <span className="stat-label">Profit Margin</span>
-                <span className="stat-value">{financials.margin.toFixed(1)}%</span>
+              <div className={`card stat-card ${financials.margin > 15 ? 'stat-card-pos' : financials.margin >= 0 ? 'stat-card-warn' : 'stat-card-neg'}`}>
+                <span className="stat-label">Net Margin</span>
+                <span className={`stat-value tabular-nums ${financials.margin > 15 ? 'text-success' : financials.margin >= 0 ? 'text-warning' : 'text-error'}`}>
+                  {financials.margin.toFixed(1)}%
+                </span>
               </div>
-
               <div className="card">
-                <div className="stat-label" style={{ marginBottom: '1rem' }}>Conversion Funnel</div>
-                <ConversionFunnel 
-                  total={totalUsers} 
-                  free={Math.max(0, totalUsers - plans.reduce((s, p) => s + p.paidUsers, 0))} 
-                  paid={plans.reduce((s, p) => s + p.paidUsers, 0)} 
-                />
+                <h2 className="stat-label">Conversion Funnel</h2>
+                <ConversionFunnel total={state.totalUsers} free={financials.freeUsers} paid={financials.totalPaidUsers} />
               </div>
-
-              <div className="card">
-                <div className="stat-label">LTV / CAC Ratio</div>
-                <div style={{ fontSize: '2rem', fontWeight: '900', color: 'white' }}>{(insights?.ltvCacRatio || 0).toFixed(2)}x</div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Healthy target: &gt; 3.0x</div>
+              <div className={`card ${financials.ltvCacRatio >= 3 ? 'card-accent-pos' : financials.ltvCacRatio >= 1 ? 'card-accent-warn' : 'card-accent-neg'}`}>
+                <span className="stat-label">Margin-Adjusted LTV / CAC</span>
+                <div className={`sim-big-num tabular-nums ${financials.ltvCacRatio >= 3 ? 'text-success' : financials.ltvCacRatio >= 1 ? 'text-warning' : 'text-error'}`}>
+                  {financials.ltvCacRatio.toFixed(2)}x
+                </div>
+                <p className="field-hint">LTV: {formatMoney(financials.ltv, currency.symbol)} | CAC: {formatMoney(state.cac, currency.symbol)}</p>
               </div>
             </div>
 
-            {/* Simulated Column */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-              <div className="comparative-header" style={{ color: 'var(--accent-color)', borderColor: 'var(--accent-color)' }}>Simulated Scenario</div>
-              
-              <div className="card stat-card" style={{ background: 'rgba(99, 102, 241, 0.05)', borderLeft: '4px solid var(--accent-color)' }}>
+            <div className="sim-column">
+              <div className="comparative-header accent">Simulated Scenario</div>
+              <div className={`card stat-card ${projectedFinancials.deltaProfit > 0 ? 'stat-card-pos' : projectedFinancials.deltaProfit < 0 ? 'stat-card-neg' : 'stat-card-info'}`}>
                 <span className="stat-label">Projected Profit</span>
-                <span className={`stat-value ${projectedFinancials.profit >= 0 ? 'text-success' : 'text-error'}`} style={{ fontSize: '1.8rem' }}>
-                  {currency.symbol}{Math.round(projectedFinancials.profit).toLocaleString()}
+                <span className={`stat-value tabular-nums ${projectedFinancials.profit > 0 ? 'text-success' : projectedFinancials.profit < 0 ? 'text-error' : 'text-warning'}`}>
+                  {projectedFinancials.profit > 0 ? '+' : ''}
+                  {formatMoney(projectedFinancials.profit, currency.symbol)}
                 </span>
-                <div style={{ fontSize: '0.8rem', fontWeight: '700', color: projectedFinancials.deltaProfit >= 0 ? 'var(--success-color)' : 'var(--error-color)', marginTop: '5px' }}>
-                  {projectedFinancials.deltaProfit >= 0 ? '▲' : '▼'} {currency.symbol}{Math.abs(Math.round(projectedFinancials.deltaProfit)).toLocaleString()} change
-                </div>
+                <span className={`sim-delta tabular-nums ${projectedFinancials.deltaProfit > 0 ? 'text-success' : projectedFinancials.deltaProfit < 0 ? 'text-error' : 'text-secondary'}`}>
+                  {projectedFinancials.deltaProfit > 0 ? (
+                    <TrendingUp size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} aria-hidden="true" />
+                  ) : projectedFinancials.deltaProfit < 0 ? (
+                    <TrendingDown size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} aria-hidden="true" />
+                  ) : null}
+                  {projectedFinancials.deltaProfit >= 0 ? '+' : ''}
+                  {formatMoney(projectedFinancials.deltaProfit, currency.symbol)} vs baseline
+                </span>
               </div>
-
               <div className="card">
                 <ProfitGauge margin={projectedFinancials.margin} />
               </div>
-
               <div className="card">
-                <div className="stat-label" style={{ marginBottom: '1rem' }}>Simulator Insights</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {projectedFinancials.insights.map((insight, idx) => (
-                    <div key={idx} className={`insight-alert ${insight.type}`}>
-                      {insight.type === 'risk' && <AlertTriangle size={16} />}
-                      {insight.type === 'opportunity' && <TrendingUp size={16} />}
-                      {insight.type === 'warning' && <ShieldAlert size={16} />}
-                      {insight.type === 'opt' && <Target size={16} />}
-                      <div>
-                        <div style={{ fontWeight: '800', fontSize: '0.75rem', textTransform: 'uppercase' }}>{insight.label}</div>
-                        <div>{insight.text}</div>
+                <h2 className="stat-label">Simulated Funnel</h2>
+                <ConversionFunnel total={projectedFinancials.totalUsers} free={projectedFinancials.freeUsers} paid={projectedFinancials.totalPaidUsers} />
+              </div>
+              <div className="card">
+                <h2 className="stat-label">Scenario Observations</h2>
+                <div className="sim-insights-stack">
+                  {projectedFinancials.insights.length === 0 ? (
+                    <p className="field-hint">Adjust sliders in the sidebar to compare deterministic outcomes.</p>
+                  ) : (
+                    projectedFinancials.insights.map((ins, idx) => (
+                      <div key={idx} className={`insight-alert ${ins.type}`}>
+                        {ins.type === 'risk' && <AlertTriangle size={16} aria-hidden="true" />}
+                        {ins.type === 'opportunity' && <TrendingUp size={16} aria-hidden="true" />}
+                        {ins.type === 'warning' && <ShieldAlert size={16} aria-hidden="true" />}
+                        {ins.type === 'opt' && <Target size={16} aria-hidden="true" />}
+                        <div>
+                          <strong>{ins.label}:</strong> {ins.text}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                  {projectedFinancials.insights.length === 0 && (
-                    <div style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.8rem', padding: '20px' }}>
-                      Simulation stable. Move sliders to identify risks or opportunities.
-                    </div>
+                    ))
                   )}
                 </div>
-              </div>
-
-              <div className="card">
-                <div className="stat-label" style={{ marginBottom: '1rem' }}>Simulated Funnel</div>
-                <ConversionFunnel 
-                  total={projectedFinancials.totalUsers} 
-                  free={projectedFinancials.freeUsers} 
-                  paid={projectedFinancials.paidUsers} 
-                />
               </div>
             </div>
           </div>
         )}
       </main>
     </div>
-    )
   );
 };
 

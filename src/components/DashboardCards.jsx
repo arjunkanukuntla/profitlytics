@@ -1,76 +1,99 @@
 import React from 'react';
 import { TrendingUp, Users, DollarSign, Activity, Zap, BarChart3, Target, Repeat } from 'lucide-react';
+import { formatCompactMoney } from '../utils/currencies';
 
 export const DashboardCards = ({ calc, currencySymbol }) => {
+  const convPct = calc.users.total > 0 ? ((calc.users.paid / calc.users.total) * 100).toFixed(1) : '0.0';
+  const ltvCacDisplay = calc.saas.ltvCacRatio === null ? 'Add spend' : `${calc.saas.ltvCacRatio.toFixed(1)}x`;
+  const cacText = calc.saas.cac === null ? 'needs marketing & growth' : `cost to win 1: ${formatCompactMoney(calc.saas.cac, currencySymbol)}`;
+
   const cards = [
     {
-      label: 'MRR',
-      value: `${currencySymbol}${Math.round(calc.revenue.mrr).toLocaleString()}`,
-      sub: `Net New: ${calc.revenue.netNewMrr >= 0 ? '+' : ''}${currencySymbol}${Math.round(calc.revenue.netNewMrr).toLocaleString()}/mo`,
+      label: 'MRR (Monthly Revenue)',
+      value: formatCompactMoney(calc.revenue.mrr, currencySymbol),
+      sub: `Change/mo: ${calc.revenue.netNewMrr >= 0 ? '+' : ''}${formatCompactMoney(calc.revenue.netNewMrr, currencySymbol)}`,
       icon: DollarSign,
-      color: '#6366f1'
+      color: '#818cf8',
+      tone: 'info',
     },
     {
-      label: 'ARR',
-      value: `${currencySymbol}${Math.round(calc.revenue.arr).toLocaleString()}`,
-      sub: `${currencySymbol}${Math.round(calc.revenue.net).toLocaleString()} net/mo`,
+      label: 'ARR (Yearly Run Rate)',
+      value: formatCompactMoney(calc.revenue.arr, currencySymbol),
+      sub: calc.revenue.adRevenue + calc.revenue.sponsorship > 0
+        ? `MRR x 12, plus ${formatCompactMoney(calc.revenue.adRevenue + calc.revenue.sponsorship, currencySymbol)} ads/mo`
+        : 'MRR x 12 before costs',
       icon: BarChart3,
-      color: '#8b5cf6'
+      color: '#a78bfa',
+      tone: 'info',
     },
     {
-      label: 'Net Profit',
-      value: `${currencySymbol}${Math.round(calc.profitability.profit).toLocaleString()}`,
-      sub: `Margin: ${calc.profitability.margin.toFixed(1)}% · Gross: ${calc.profitability.grossMargin.toFixed(0)}%`,
+      label: 'Monthly Profit',
+      value: `${calc.profitability.profit > 0 ? '+' : ''}${formatCompactMoney(calc.profitability.profit, currencySymbol)}`,
+      sub: `Keeps ${calc.profitability.margin.toFixed(1)}% overall (${calc.profitability.grossMargin.toFixed(0)}% after direct costs)`,
       icon: Activity,
-      color: calc.profitability.profit >= 0 ? '#10b981' : '#ef4444'
+      color: calc.profitability.profit >= 0 ? '#34d399' : '#f87171',
+      tone: calc.profitability.profit >= 0 ? 'pos' : 'neg',
     },
     {
-      label: 'Paid Users',
+      label: 'Paying Customers',
       value: calc.users.paid.toLocaleString(),
-      sub: `${calc.users.total.toLocaleString()} total · ${(calc.users.paid / calc.users.total * 100).toFixed(1)}% conv`,
+      sub: `Out of ${calc.users.total.toLocaleString()} users (${convPct}%)`,
       icon: Users,
-      color: '#f59e0b'
+      color: '#fbbf24',
+      tone: 'warn',
     },
     {
-      label: 'LTV / CAC',
-      value: `${calc.saas.ltvCacRatio.toFixed(1)}x`,
-      sub: `LTV: ${currencySymbol}${Math.round(calc.saas.ltv)} · CAC: ${currencySymbol}${Math.round(calc.saas.cac)}`,
+      label: 'Customer Value vs Cost',
+      value: ltvCacDisplay,
+      sub: calc.saas.ltvCacRatio === null
+        ? `Value/customer: ${formatCompactMoney(calc.saas.ltv, currencySymbol)} (${cacText})`
+        : `Lifetime profit ${formatCompactMoney(calc.saas.ltv, currencySymbol)} vs ${cacText}`,
       icon: Target,
-      color: calc.saas.ltvCacRatio >= 3 ? '#10b981' : '#ef4444'
+      color: calc.saas.ltvCacRatio !== null && calc.saas.ltvCacRatio >= 3 ? '#34d399' : calc.saas.ltvCacRatio === null ? '#94a3b8' : calc.saas.ltvCacRatio < 1 ? '#f87171' : '#fbbf24',
+      tone: calc.saas.ltvCacRatio !== null && calc.saas.ltvCacRatio >= 3 ? 'pos' : calc.saas.ltvCacRatio === null ? '' : calc.saas.ltvCacRatio < 1 ? 'neg' : 'warn',
     },
     {
-      label: 'Quick Ratio',
-      value: calc.saas.quickRatio >= 100 ? '∞' : calc.saas.quickRatio.toFixed(1),
+      label: 'Quick Ratio (Growth / Loss)',
+      value: calc.saas.quickRatio >= 100 ? 'High' : calc.saas.quickRatio.toFixed(1),
       sub: quickRatioLabel(calc.saas.quickRatio),
       icon: Zap,
-      color: calc.saas.quickRatio >= 4 ? '#10b981' : calc.saas.quickRatio >= 2 ? '#f59e0b' : '#ef4444'
+      color: calc.saas.quickRatio >= 4 ? '#34d399' : calc.saas.quickRatio >= 2 ? '#fbbf24' : '#f87171',
+      tone: calc.saas.quickRatio >= 4 ? 'pos' : calc.saas.quickRatio >= 2 ? 'warn' : 'neg',
     },
     {
-      label: 'NRR',
+      label: 'NRR (Revenue Kept)',
       value: `${calc.saas.nrr.toFixed(0)}%`,
-      sub: calc.saas.nrr >= 100 ? 'Net expansion ✓' : 'Net contraction ✗',
+      sub: calc.saas.nrr >= 100
+        ? `Upgrades beat cancellations (+${(calc.saas.nrr - 100).toFixed(0)}%)`
+        : `Existing revenue shrinks ${(100 - calc.saas.nrr).toFixed(0)}%/mo`,
       icon: Repeat,
-      color: calc.saas.nrr >= 100 ? '#10b981' : '#ef4444'
+      color: calc.saas.nrr >= 100 ? '#34d399' : '#f87171',
+      tone: calc.saas.nrr >= 100 ? 'pos' : 'neg',
     },
     {
-      label: 'Payback',
-      value: calc.saas.paybackPeriod === Infinity ? '∞' : `${calc.saas.paybackPeriod.toFixed(1)}mo`,
-      sub: `ARPU: ${currencySymbol}${Math.round(calc.saas.arpu)}/mo`,
+      label: 'Break-Even Users',
+      value: calc.breakEven?.possible ? `${calc.breakEven.users.toLocaleString()}` : 'Unreach.',
+      sub: calc.breakEven?.possible
+        ? `${calc.breakEven.conversion.toFixed(1)}% of users | Sales eff.: ${calc.saas.magicNumber.toFixed(2)}`
+        : 'Fix price or unit cost first',
       icon: TrendingUp,
-      color: calc.saas.paybackPeriod <= 12 ? '#10b981' : '#f59e0b'
+      color: calc.breakEven?.possible ? (calc.profitability.profit >= 0 ? '#34d399' : '#818cf8') : '#f87171',
+      tone: calc.breakEven?.possible ? (calc.profitability.profit >= 0 ? 'pos' : 'info') : 'neg',
     },
   ];
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
-      {cards.map((card, i) => (
-        <div key={i} className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{card.label}</span>
-            <card.icon size={16} style={{ color: card.color, opacity: 0.8 }} />
+    <div className="v2-kpi-grid tabular-nums">
+      {cards.map((card) => (
+        <div key={card.label} className={`card v2-kpi-card ${card.tone ? `stat-card-${card.tone}` : ''}`}>
+          <div className="v2-kpi-head">
+            <span className="stat-label">{card.label}</span>
+            <card.icon size={15} style={{ color: card.color }} aria-hidden="true" />
           </div>
-          <div style={{ fontSize: '1.35rem', fontWeight: '800', color: card.color }}>{card.value}</div>
-          <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', lineHeight: '1.3' }}>{card.sub}</div>
+          <div className="v2-kpi-value" style={{ color: card.color }}>
+            {card.value}
+          </div>
+          <div className="v2-kpi-sub">{card.sub}</div>
         </div>
       ))}
     </div>
@@ -78,9 +101,9 @@ export const DashboardCards = ({ calc, currencySymbol }) => {
 };
 
 function quickRatioLabel(qr) {
-  if (qr >= 100) return 'Infinite growth potential';
-  if (qr >= 4) return 'Excellent growth engine';
-  if (qr >= 2) return 'Healthy, keep optimizing';
-  if (qr >= 1) return 'Barely growing';
-  return 'Shrinking — fix churn';
+  if (qr >= 100) return 'No cancellations modeled';
+  if (qr >= 4) return 'New sales far exceed churn';
+  if (qr >= 2) return 'Growing faster than churn';
+  if (qr >= 1) return 'New sales barely cover churn';
+  return 'Losing revenue faster than gaining';
 }

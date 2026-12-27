@@ -1,0 +1,31 @@
+{
+  "name": "Profitlytics by Synliv",
+  "short_name": "Profitlytics",
+  "description": "Free, local-first SaaS profitability and unit economics calculator built by Synliv. Model multi-tier pricing, operating costs, platform fees, break-even conversion, and scenario projections in your browser.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080c14",
+  "theme_color": "#080c14",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/profitlytics-logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/profitlytics-logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

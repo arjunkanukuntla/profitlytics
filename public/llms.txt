@@ -1,0 +1,40 @@
+# Profitlytics by Synliv
+
+> Profitlytics is a free, local-first SaaS profitability and unit economics calculator built by Synliv. Model subscription revenue, multi-tier pricing, free-user operating costs, platform fee assumptions, break-even conversion rate, and scenario projections directly in the browser with no signup required.
+
+## Canonical Facts
+- Product Name: Profitlytics (Profitlytics by Synliv)
+- Live Application: https://profitlytics.synliv.app/
+- Creator Studio: Synliv (https://synliv.app/)
+- Studio Product Page: https://synliv.app/products/profitlytics
+- Category: SaaS profitability modeling, startup unit economics, break-even analysis
+- Source Code: https://github.com/arjunkanukuntla/profitlytics
+- Architecture: Client-side React/Vite web app. Core calculations run in the browser and persist in localStorage. No login, account, backend database, or AI API is required for core calculations.
+- Analytics Disclosure: Vercel Analytics is included for basic anonymous web usage measurement.
+- Currency Note: Both V1 and V2 support 10 currencies (INR, USD, EUR, GBP, AUD, CAD, JPY, CNY, SGD, AED) using static reference conversion rates, not a live foreign-exchange API.
+- Additional Modeling Controls: Free-tier reset cadence (monthly, weekly, daily, one-time), free-trial scoping, Active Free %, optional ad and sponsorship revenue modeling on free users, inclusive/exclusive tax (GST/VAT), percentage + flat per-transaction fees, annual billing mix, target monthly profit solver, 12/24-month V2 compounding projections, shareable URL state, CSV export, and JSON import/export.
+- Platform Fee Presets: Includes configurable example presets for Google Play Store (15%), Apple App Store (30%), Stripe (2.9%), Razorpay (2%), None (0%), and Custom. Actual rates depend on provider agreements, geography, program eligibility, and transaction type.
+- Scenario Workshop Disclaimer: Mathematical projections based on user-entered assumptions, not predictive AI forecasts or financial advice.
+
+## Calculator Pages
+- [Interactive Calculator](https://profitlytics.synliv.app/): V1 calculator and V2 Studio (accessible via `#v2`)
+- [Unit Economics Calculator](https://profitlytics.synliv.app/unit-economics-calculator): ARPU, contribution margin, gross vs net margin, LTV, CAC, payback, Quick Ratio, and NRR
+- [SaaS Profitability Calculator](https://profitlytics.synliv.app/saas-profitability-calculator): Multi-tier subscription revenue, operating burn, fee deductions, net profit, and margin
+- [Break-Even Conversion Calculator](https://profitlytics.synliv.app/break-even-calculator): Required conversion percentage vs user count under Independent and Included cost models
+- [SaaS Pricing & Scenario Calculator](https://profitlytics.synliv.app/saas-pricing-calculator): Multi-tier pricing changes, conversion shifts, and side-by-side scenario modeling
+- [Free User Cost Calculator](https://profitlytics.synliv.app/free-user-cost-calculator): Independent vs Included baseline free-user infrastructure cost comparison
+
+## Educational Guides
+- [Guides Hub](https://profitlytics.synliv.app/guides)
+- [How to Calculate SaaS Profitability](https://profitlytics.synliv.app/guides/how-to-calculate-saas-profitability)
+- [SaaS Unit Economics Explained](https://profitlytics.synliv.app/guides/saas-unit-economics-explained)
+- [Cost to Serve Free SaaS Users](https://profitlytics.synliv.app/guides/cost-to-serve-free-saas-users)
+- [How to Calculate Break-Even Conversion Rate](https://profitlytics.synliv.app/guides/break-even-conversion-rate)
+- [How Payment Platform Fees Affect SaaS Profitability](https://profitlytics.synliv.app/guides/payment-platform-fees-saas-profitability)
+- [How to Model Multiple SaaS Pricing Tiers](https://profitlytics.synliv.app/guides/model-multiple-saas-pricing-tiers)
+- [Why Growing Users Does Not Always Mean Growing Profit](https://profitlytics.synliv.app/guides/why-user-growth-does-not-mean-profit)
+- [How to Run Pricing and Cost Scenarios Before Launching](https://profitlytics.synliv.app/guides/pricing-and-cost-scenarios-before-launching)
+
+## About & Creator
+- [About Profitlytics](https://profitlytics.synliv.app/about)
+- [Profitlytics on Synliv](https://synliv.app/products/profitlytics)
