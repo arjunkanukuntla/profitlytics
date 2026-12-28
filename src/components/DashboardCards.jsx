@@ -9,72 +9,72 @@ export const DashboardCards = ({ calc, currencySymbol }) => {
 
   const cards = [
     {
-      label: 'MRR (Monthly Revenue)',
+      label: 'MRR',
       value: formatCompactMoney(calc.revenue.mrr, currencySymbol),
-      sub: `Change/mo: ${calc.revenue.netNewMrr >= 0 ? '+' : ''}${formatCompactMoney(calc.revenue.netNewMrr, currencySymbol)}`,
+      sub: `Monthly Recurring Revenue (${calc.revenue.netNewMrr >= 0 ? '+' : ''}${formatCompactMoney(calc.revenue.netNewMrr, currencySymbol)} net new/mo)`,
       icon: DollarSign,
       color: '#818cf8',
       tone: 'info',
     },
     {
-      label: 'ARR (Yearly Run Rate)',
+      label: 'ARR',
       value: formatCompactMoney(calc.revenue.arr, currencySymbol),
       sub: calc.revenue.adRevenue + calc.revenue.sponsorship > 0
-        ? `MRR x 12, plus ${formatCompactMoney(calc.revenue.adRevenue + calc.revenue.sponsorship, currencySymbol)} ads/mo`
-        : 'MRR x 12 before costs',
+        ? `Annual Run Rate (MRR x 12) + ${formatCompactMoney(calc.revenue.adRevenue + calc.revenue.sponsorship, currencySymbol)} ads/mo`
+        : 'Annual Run Rate (MRR x 12 before costs)',
       icon: BarChart3,
       color: '#a78bfa',
       tone: 'info',
     },
     {
-      label: 'Monthly Profit',
+      label: 'NET PROFIT (MONTHLY)',
       value: `${calc.profitability.profit > 0 ? '+' : ''}${formatCompactMoney(calc.profitability.profit, currencySymbol)}`,
-      sub: `Keeps ${calc.profitability.margin.toFixed(1)}% overall (${calc.profitability.grossMargin.toFixed(0)}% after direct costs)`,
+      sub: `Net margin ${calc.profitability.margin.toFixed(1)}% · Gross margin ${calc.profitability.grossMargin.toFixed(0)}%`,
       icon: Activity,
       color: calc.profitability.profit >= 0 ? '#34d399' : '#f87171',
       tone: calc.profitability.profit >= 0 ? 'pos' : 'neg',
     },
     {
-      label: 'Paying Customers',
+      label: 'PAYING CUSTOMERS',
       value: calc.users.paid.toLocaleString(),
-      sub: `Out of ${calc.users.total.toLocaleString()} users (${convPct}%)`,
+      sub: `${convPct}% conversion of ${calc.users.total.toLocaleString()} total users`,
       icon: Users,
       color: '#fbbf24',
       tone: 'warn',
     },
     {
-      label: 'Customer Value vs Cost',
+      label: 'LTV / CAC RATIO',
       value: ltvCacDisplay,
       sub: calc.saas.ltvCacRatio === null
-        ? `Value/customer: ${formatCompactMoney(calc.saas.ltv, currencySymbol)} (${cacText})`
-        : `Lifetime profit ${formatCompactMoney(calc.saas.ltv, currencySymbol)} vs ${cacText}`,
+        ? `Profit LTV ${formatCompactMoney(calc.saas.ltv, currencySymbol)} · ${cacText}`
+        : `Profit LTV ${formatCompactMoney(calc.saas.ltv, currencySymbol)} vs ${cacText} (target >= 3x)`,
       icon: Target,
       color: calc.saas.ltvCacRatio !== null && calc.saas.ltvCacRatio >= 3 ? '#34d399' : calc.saas.ltvCacRatio === null ? '#94a3b8' : calc.saas.ltvCacRatio < 1 ? '#f87171' : '#fbbf24',
       tone: calc.saas.ltvCacRatio !== null && calc.saas.ltvCacRatio >= 3 ? 'pos' : calc.saas.ltvCacRatio === null ? '' : calc.saas.ltvCacRatio < 1 ? 'neg' : 'warn',
     },
     {
-      label: 'Quick Ratio (Growth / Loss)',
+      label: 'QUICK RATIO',
       value: calc.saas.quickRatio >= 100 ? 'High' : calc.saas.quickRatio.toFixed(1),
-      sub: quickRatioLabel(calc.saas.quickRatio),
+      sub: `${quickRatioLabel(calc.saas.quickRatio)} (growth / churn)`,
       icon: Zap,
       color: calc.saas.quickRatio >= 4 ? '#34d399' : calc.saas.quickRatio >= 2 ? '#fbbf24' : '#f87171',
       tone: calc.saas.quickRatio >= 4 ? 'pos' : calc.saas.quickRatio >= 2 ? 'warn' : 'neg',
     },
     {
-      label: 'NRR (Revenue Kept)',
+      label: 'NRR (NET RETENTION)',
       value: `${calc.saas.nrr.toFixed(0)}%`,
       sub: calc.saas.nrr >= 100
-        ? `Upgrades beat cancellations (+${(calc.saas.nrr - 100).toFixed(0)}%)`
-        : `Existing revenue shrinks ${(100 - calc.saas.nrr).toFixed(0)}%/mo`,
+        ? `Expansion beats churn (+${(calc.saas.nrr - 100).toFixed(0)}%/mo)`
+        : `Existing MRR shrinks ${(100 - calc.saas.nrr).toFixed(0)}%/mo`,
       icon: Repeat,
       color: calc.saas.nrr >= 100 ? '#34d399' : '#f87171',
       tone: calc.saas.nrr >= 100 ? 'pos' : 'neg',
     },
     {
-      label: 'Break-Even Users',
+      label: 'BREAK-EVEN USERS',
       value: calc.breakEven?.possible ? `${calc.breakEven.users.toLocaleString()}` : 'Unreach.',
       sub: calc.breakEven?.possible
-        ? `${calc.breakEven.conversion.toFixed(1)}% of users | Sales eff.: ${calc.saas.magicNumber.toFixed(2)}`
+        ? `${calc.breakEven.conversion.toFixed(1)}% conv. needed · Magic No. ${calc.saas.magicNumber.toFixed(2)}`
         : 'Fix price or unit cost first',
       icon: TrendingUp,
       color: calc.breakEven?.possible ? (calc.profitability.profit >= 0 ? '#34d399' : '#818cf8') : '#f87171',

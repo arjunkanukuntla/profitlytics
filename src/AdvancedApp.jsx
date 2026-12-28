@@ -152,11 +152,11 @@ const HealthScore = ({ calc }) => {
   const ltvCac = calc.saas.ltvCacRatio ?? 0;
   const paybackVal = calc.saas.paybackPeriod === Infinity ? 0 : Math.max(0, 24 - calc.saas.paybackPeriod);
   const scores = [
-    { label: 'Margin LTV/CAC', value: ltvCac, display: calc.saas.ltvCacRatio === null ? 'N/A' : `${ltvCac.toFixed(1)}x`, target: 3, max: 10 },
-    { label: 'Quick Ratio', value: Math.min(calc.saas.quickRatio, 10), display: calc.saas.quickRatio >= 100 ? 'Inf' : calc.saas.quickRatio.toFixed(1), target: 4, max: 10 },
-    { label: 'NRR', value: calc.saas.nrr, display: `${calc.saas.nrr.toFixed(0)}%`, target: 100, max: 150 },
+    { label: 'LTV / CAC Ratio', value: ltvCac, display: calc.saas.ltvCacRatio === null ? 'Add spend' : `${ltvCac.toFixed(1)}x`, target: 3, max: 10 },
+    { label: 'Quick Ratio', value: Math.min(calc.saas.quickRatio, 10), display: calc.saas.quickRatio >= 100 ? 'High' : calc.saas.quickRatio.toFixed(1), target: 4, max: 10 },
+    { label: 'NRR (Net Retention)', value: calc.saas.nrr, display: `${calc.saas.nrr.toFixed(0)}%`, target: 100, max: 150 },
     { label: 'Gross Margin', value: Math.max(0, calc.profitability.grossMargin), display: `${calc.profitability.grossMargin.toFixed(1)}%`, target: 70, max: 100 },
-    { label: 'Margin Payback', value: paybackVal, display: calc.saas.paybackPeriod === Infinity ? 'N/A' : `${calc.saas.paybackPeriod.toFixed(1)} mo`, target: 12, max: 24 },
+    { label: 'CAC Payback Period', value: paybackVal, display: calc.saas.paybackPeriod === Infinity ? 'Unreach.' : `${calc.saas.paybackPeriod.toFixed(1)} mo`, target: 12, max: 24 },
   ];
 
   const overallScore = scores.reduce((sum, s) => sum + Math.min(1, s.value / s.target) * 20, 0);

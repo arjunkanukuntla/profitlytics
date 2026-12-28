@@ -5,7 +5,7 @@ export const RevenueBreakdown = ({ calc, currencySymbol }) => {
   const bars = [
     { label: 'Gross MRR', value: calc.revenue.gross, color: '#6366f1' },
     { label: 'Ads + Sponsor', value: calc.revenue.adRevenue + calc.revenue.sponsorship, color: '#38bdf8' },
-    { label: 'Fees + Flat', value: -calc.revenue.fees, color: '#f59e0b' },
+    { label: 'Platform Fees', value: -calc.revenue.fees, color: '#f59e0b' },
     { label: 'Free Usage', value: -calc.costs.free, color: '#ef4444' },
     { label: 'Paid Usage', value: -calc.costs.paid, color: '#fb7185' },
     { label: 'Infrastructure', value: -calc.costs.infra, color: '#ef4444' },

@@ -708,12 +708,17 @@ const App = () => {
             With paid plans
           </button>
         </div>
+        <p className="field-hint" style={{ marginTop: '-0.85rem', marginBottom: '0.65rem' }}>
+          {state.mode === 'total'
+            ? 'Estimate total monthly operating and fixed burn before launching paid plans.'
+            : 'Model subscription revenue, fees, user costs, break-even, and net profit separately.'}
+        </p>
 
         {/* Section 1: Audience & Unit Cost */}
-        <Accordion id="sec-audience" title="Audience & Cost per Use" defaultOpen={true}>
+        <Accordion id="sec-audience" title="Audience & Unit Cost" defaultOpen={true}>
           <div className="input-grid-2">
             <div className="input-group">
-              <label htmlFor="v1-currency">Currency</label>
+              <label htmlFor="v1-currency">Currency Selector</label>
               <select
                 id="v1-currency"
                 value={state.currencyCode}
@@ -755,7 +760,7 @@ const App = () => {
               />
             </div>
             <div className="input-group">
-              <label htmlFor="v1-unit-cost">Cost per {unitMeta.singular} ({currency.symbol})</label>
+              <label htmlFor="v1-unit-cost">{state.unitType === 'unit' ? `Unit Cost (${currency.symbol})` : `Cost per ${unitMeta.singular} (${currency.symbol})`}</label>
               <input
                 id="v1-unit-cost"
                 type="number"
@@ -769,7 +774,7 @@ const App = () => {
 
           {state.mode === 'paid' && (
             <div className="input-group">
-              <span className="field-label-text">How are free users billed?</span>
+              <span className="field-label-text">User Cost Model</span>
               <div className="mode-toggle compact" role="group" aria-label="User cost model">
                 <button
                   type="button"
@@ -790,8 +795,8 @@ const App = () => {
               </div>
               <p className="field-hint">
                 {state.isBaselineCostsForAll
-                  ? 'Everyone uses free quota first, then paid plans add extra usage on top.'
-                  : 'Paid users leave the free pool; only non-paying users incur free usage.'}
+                  ? 'Every paid user starts as a free user. Base usage is counted for the entire audience, with paid tier usage added on top.'
+                  : 'Paid users leave the free pool. Only non-paying users incur baseline free usage; costs are separate.'}
               </p>
             </div>
           )}
@@ -1023,7 +1028,7 @@ const App = () => {
 
         {/* Section 4: Platform Fees & Taxes */}
         {state.mode === 'paid' && (
-          <Accordion id="sec-fees" title="Fees & Tax Assumptions" badge={`${state.commissionRate}%`}>
+          <Accordion id="sec-fees" title="Platform Fees & Tax" badge={`${state.commissionRate}%`}>
             <div className="input-group">
               <label htmlFor="v1-fee-preset">Fee Preset (example assumptions)</label>
               <select id="v1-fee-preset" value={selectedPresetId} onChange={(e) => handlePresetChange(e.target.value)}>
@@ -1037,7 +1042,7 @@ const App = () => {
 
             <div className="input-grid-2">
               <div className="input-group">
-                <label htmlFor="v1-comm-pct">Fee (%)</label>
+                <label htmlFor="v1-comm-pct">Platform Commission (%)</label>
                 <input
                   id="v1-comm-pct"
                   type="number"
@@ -1093,10 +1098,10 @@ const App = () => {
         )}
 
         {/* Section 5: Fixed Expenses & Target Profit */}
-        <Accordion id="sec-expenses" title="Fixed Burn & Target Profit">
+        <Accordion id="sec-expenses" title="Fixed Expenses & Target Profit">
           <div className="input-grid-2">
             <div className="input-group">
-              <label htmlFor="v1-mkt">Marketing ({currency.symbol}/mo)</label>
+              <label htmlFor="v1-mkt">Marketing / Ads ({currency.symbol}/mo)</label>
               <input
                 id="v1-mkt"
                 type="number"
@@ -1410,21 +1415,27 @@ const App = () => {
             {/* Top KPI Strip */}
             <div className="stats-grid tabular-nums">
               <div className="card stat-card stat-card-info">
-                <span className="stat-label">{state.adModel.enabled ? 'TOTAL INFLOW' : 'GROSS REVENUE'}</span>
+                <span className="stat-label">{state.adModel.enabled ? 'GROSS REVENUE + ADS' : 'GROSS REVENUE'}</span>
                 <span className={`stat-value ${financials.totalInflow > 0 ? 'text-accent' : ''}`}>{formatMoney(financials.totalInflow, currency.symbol)}</span>
-                {financials.taxCollected > 0 && (
-                  <span className="stat-sub">Excl. {formatMoney(financials.taxCollected, currency.symbol)} tax</span>
-                )}
+                <span className="stat-sub">
+                  {financials.taxCollected > 0
+                    ? `Excl. ${formatMoney(financials.taxCollected, currency.symbol)} tax`
+                    : state.adModel.enabled
+                      ? `Subs + ${formatMoney(financials.adRevenue + financials.sponsorshipRevenue, currency.symbol)} ads`
+                      : 'Before platform fees'}
+                </span>
               </div>
               <div className="card stat-card">
-                <span className="stat-label">AFTER FEES</span>
+                <span className="stat-label">NET REVENUE</span>
                 <span className={`stat-value ${financials.netRevenue > 0 ? 'text-success' : ''}`}>{formatMoney(financials.netRevenue, currency.symbol)}</span>
-                <span className={`stat-sub ${financials.totalFees > 0 ? 'text-warning' : ''}`}>Fees: -{formatMoney(financials.totalFees, currency.symbol)}</span>
+                <span className={`stat-sub ${financials.totalFees > 0 ? 'text-warning' : ''}`}>After {formatMoney(financials.totalFees, currency.symbol)} fees</span>
               </div>
               <div className={`card stat-card ${financials.totalCost > financials.totalInflow && financials.totalCost > 0 ? 'stat-card-neg' : ''}`}>
-                <span className="stat-label">MONTHLY COSTS</span>
+                <span className="stat-label">TOTAL BURN (OP + FIX)</span>
                 <span className={`stat-value ${financials.totalCost > 0 ? 'text-error' : ''}`}>{formatMoney(financials.totalCost, currency.symbol)}</span>
-                <span className="stat-sub">Free users: {formatMoney(financials.freeCost, currency.symbol)}</span>
+                <span className="stat-sub">
+                  Ops {formatMoney(financials.freeCost + financials.paidUsageCost, currency.symbol)} · Fees {formatMoney(financials.totalFees, currency.symbol)} · Fix {formatMoney(financials.expenses, currency.symbol)}
+                </span>
               </div>
               <div className={`card stat-card ${financials.profit > 0 ? 'stat-card-pos' : financials.profit < 0 ? 'stat-card-neg' : 'stat-card-warn'}`}>
                 <span className="stat-label">NET PROFIT</span>
@@ -1432,16 +1443,18 @@ const App = () => {
                   {financials.profit > 0 ? '+' : ''}
                   {formatMoney(financials.profit, currency.symbol)}
                 </span>
-                {financials.upfrontAnnualCash > 0 && (
-                  <span className="stat-sub">Annual cash: {formatCompactMoney(financials.upfrontAnnualCash, currency.symbol)}</span>
-                )}
+                <span className="stat-sub">
+                  {financials.upfrontAnnualCash > 0
+                    ? `Annual cash: ${formatCompactMoney(financials.upfrontAnnualCash, currency.symbol)}`
+                    : 'Revenue minus all costs'}
+                </span>
               </div>
               <div className={`card stat-card ${financials.margin > 15 ? 'stat-card-pos' : financials.margin >= 0 ? 'stat-card-warn' : 'stat-card-neg'}`}>
-                <span className="stat-label">NET MARGIN</span>
+                <span className="stat-label">NET MARGIN (%)</span>
                 <span className={`stat-value ${financials.margin > 15 ? 'text-success' : financials.margin >= 0 ? 'text-warning' : 'text-error'}`}>
                   {financials.margin.toFixed(2)}%
                 </span>
-                <span className="stat-sub">{financials.totalPaidUsers.toLocaleString()} paid ({financials.totalConversionPct.toFixed(1)}%)</span>
+                <span className="stat-sub">{financials.totalPaidUsers.toLocaleString()} paid ({financials.totalConversionPct.toFixed(1)}% conv.)</span>
               </div>
             </div>
 
@@ -1460,7 +1473,7 @@ const App = () => {
                     {state.mode === 'total'
                       ? 'Pre-Revenue Cost Check'
                       : verdictSummary.tone === 'pos'
-                        ? 'Profitable Monthly Run Rate'
+                        ? 'Profitable Strategy'
                         : verdictSummary.tone === 'neutral'
                           ? 'Break-Even Run Rate'
                           : 'Burndown Warning'}
@@ -1478,6 +1491,9 @@ const App = () => {
               </div>
               <p className="verdict-headline">{verdictSummary.headline}</p>
               <p className="verdict-detail">{verdictSummary.detail}</p>
+              <p className="verdict-detail tabular-nums" style={{ color: '#94a3b8', fontSize: '0.78rem' }}>
+                Breakdown: Revenue ({formatMoney(financials.totalInflow, currency.symbol)}) - Fees ({formatMoney(financials.totalFees, currency.symbol)}) - Usage Costs ({formatMoney(financials.freeCost + financials.paidUsageCost, currency.symbol)}) - Fixed Expenses ({formatMoney(financials.expenses, currency.symbol)}) = {financials.profit > 0 ? '+' : ''}{formatMoney(financials.profit, currency.symbol)}
+              </p>
             </div>
 
             {/* Financial Breakdown Chart */}
@@ -1616,7 +1632,7 @@ const App = () => {
                 >
                   <span className="chart-title">
                     <Calculator size={16} className="accent-icon" aria-hidden="true" />
-                    <span>Revenue &amp; Cost Breakdown (By Segment)</span>
+                    <span>Revenue &amp; Cost Breakdown (Separately)</span>
                   </span>
                   {showBreakdown ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
                 </button>
@@ -1625,7 +1641,7 @@ const App = () => {
                     <div className={`breakdown-segment-card ${financials.freeTierNetMargin >= 0 ? 'seg-pos' : 'seg-neg'}`}>
                       <div className="breakdown-seg-name">
                         <strong>Free Users ({state.isBaselineCostsForAll ? 'Base pool' : 'Non-paying'})</strong>
-                        <span>{financials.freeUsersToCharge.toLocaleString()} billable users</span>
+                        <span>{financials.freeUsersToCharge.toLocaleString()} users counted · {financials.unitsPerFreeUser.toFixed(1)} {unitMeta.plural}/mo</span>
                       </div>
                       <div className="breakdown-metric">
                         <span className="breakdown-metric-label">Revenue</span>
@@ -1688,10 +1704,13 @@ const App = () => {
                         </span>
                       </div>
                       <div className="breakdown-metric">
-                        <span className="breakdown-metric-label">Fees &amp; Op Cost</span>
+                        <span className="breakdown-metric-label">Fees, Op &amp; Fixed</span>
                         <div className="breakdown-sub-lines">
                           <span className="text-warning">Fees: {formatMoney(financials.totalFees, currency.symbol, 2)}</span>
-                          <span className="text-error">Ops: {formatMoney(financials.freeCost + financials.paidUsageCost + financials.expenses, currency.symbol, 2)}</span>
+                          <span className="text-error">Ops: {formatMoney(financials.freeCost + financials.paidUsageCost, currency.symbol, 2)}</span>
+                          {financials.expenses > 0 && (
+                            <span className="text-error">Fixed: {formatMoney(financials.expenses, currency.symbol, 2)}</span>
+                          )}
                         </div>
                       </div>
                       <div className="breakdown-metric">
@@ -1711,23 +1730,23 @@ const App = () => {
             {isAdvancedMetricsOpen && state.mode === 'paid' && (
               <div className="stats-grid-3 tabular-nums">
                 <div className={`card stat-card ${financials.ltv > 0 ? 'stat-card-pos' : ''}`}>
-                  <span className="stat-label">MARGIN-ADJUSTED LTV</span>
+                  <span className="stat-label">LIFETIME VALUE (LTV)</span>
                   <span className={`stat-value ${financials.ltv > 0 ? 'text-success' : ''}`}>{formatMoney(financials.ltv, currency.symbol)}</span>
-                  <span className="stat-sub">Revenue LTV: {formatMoney(financials.ltvRevenue, currency.symbol)}</span>
+                  <span className="stat-sub">Profit-adjusted · Rev LTV: {formatMoney(financials.ltvRevenue, currency.symbol)}</span>
                 </div>
                 <div className={`card stat-card ${financials.ltvCacRatio >= 3 ? 'stat-card-pos' : financials.ltvCacRatio >= 1 ? 'stat-card-warn' : 'stat-card-neg'}`}>
                   <span className="stat-label">LTV / CAC RATIO</span>
                   <span className={`stat-value ${financials.ltvCacRatio >= 3 ? 'text-success' : financials.ltvCacRatio >= 1 ? 'text-warning' : 'text-error'}`}>
                     {financials.ltvCacRatio.toFixed(2)}x
                   </span>
-                  <span className="stat-sub">CAC: {formatMoney(state.cac, currency.symbol)}</span>
+                  <span className="stat-sub">CAC: {formatMoney(state.cac, currency.symbol)} · Healthy target: &gt; 3.0x</span>
                 </div>
                 <div className={`card stat-card ${financials.paybackPeriod === Infinity || financials.paybackPeriod > 18 ? 'stat-card-neg' : financials.paybackPeriod <= 12 ? 'stat-card-pos' : 'stat-card-warn'}`}>
                   <span className="stat-label">PAYBACK PERIOD</span>
                   <span className={`stat-value ${financials.paybackPeriod === Infinity || financials.paybackPeriod > 18 ? 'text-error' : financials.paybackPeriod <= 12 ? 'text-success' : 'text-warning'}`}>
                     {financials.paybackPeriod === Infinity ? 'Unreach.' : `${financials.paybackPeriod.toFixed(1)} mo`}
                   </span>
-                  <span className="stat-sub">Based on unit margin</span>
+                  <span className="stat-sub">Months to recover CAC</span>
                 </div>
               </div>
             )}
@@ -1789,10 +1808,10 @@ const App = () => {
               </div>
               <div className="currency-grid tabular-nums">
                 {[
-                  { label: 'Total Inflow', val: financials.totalInflow, cls: '', isNet: false },
+                  { label: state.adModel.enabled ? 'Gross Rev + Ads' : 'Gross Revenue', val: financials.totalInflow, cls: '', isNet: false },
                   { label: 'Commission / Fees', val: financials.totalFees, cls: 'text-error', isNet: false },
-                  { label: 'Net Revenue', val: financials.netRevenue, cls: 'text-success', isNet: false },
-                  { label: 'Total Cost', val: financials.totalCost, cls: 'text-error', isNet: false },
+                  { label: 'Net Revenue (After Fees)', val: financials.netRevenue, cls: 'text-success', isNet: false },
+                  { label: 'Total Cost (Op + Fix)', val: financials.totalCost, cls: 'text-error', isNet: false },
                   { label: 'Net Profit', val: financials.profit, cls: financials.profit >= 0 ? 'text-success' : 'text-error', isNet: true },
                 ].map((item) => (
                   <div
@@ -1836,11 +1855,11 @@ const App = () => {
                 <ConversionFunnel total={state.totalUsers} free={financials.freeUsers} paid={financials.totalPaidUsers} />
               </div>
               <div className={`card ${financials.ltvCacRatio >= 3 ? 'card-accent-pos' : financials.ltvCacRatio >= 1 ? 'card-accent-warn' : 'card-accent-neg'}`}>
-                <span className="stat-label">Margin-Adjusted LTV / CAC</span>
+                <span className="stat-label">LTV / CAC Ratio</span>
                 <div className={`sim-big-num tabular-nums ${financials.ltvCacRatio >= 3 ? 'text-success' : financials.ltvCacRatio >= 1 ? 'text-warning' : 'text-error'}`}>
                   {financials.ltvCacRatio.toFixed(2)}x
                 </div>
-                <p className="field-hint">LTV: {formatMoney(financials.ltv, currency.symbol)} | CAC: {formatMoney(state.cac, currency.symbol)}</p>
+                <p className="field-hint">LTV: {formatMoney(financials.ltv, currency.symbol)} · CAC: {formatMoney(state.cac, currency.symbol)} · Healthy target: &gt; 3.0x</p>
               </div>
             </div>
 

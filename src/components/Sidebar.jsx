@@ -379,7 +379,7 @@ export const Sidebar = ({
                   />
                 </div>
                 <div>
-                  <label htmlFor={`v2-pcost-${plan.id}`}>Cost/u ({currencySymbol})</label>
+                  <label htmlFor={`v2-pcost-${plan.id}`}>Cost / user ({currencySymbol})</label>
                   <input
                     id={`v2-pcost-${plan.id}`}
                     type="number"
@@ -414,7 +414,7 @@ export const Sidebar = ({
           />
           <Field
             id="v2-flat-fee"
-            label="Flat / txn"
+            label="Flat Fee / Payment"
             suffix={currencySymbol}
             step={0.05}
             value={r.flatFeePerTxn || 0}
@@ -435,7 +435,7 @@ export const Sidebar = ({
 
       <Section id="v2-costs" title="Costs & Free Model">
         <div className="input-group">
-          <span className="field-label-text">How are free users billed?</span>
+          <span className="field-label-text">User Cost Model</span>
           <div className="mode-toggle compact" role="group" aria-label="V2 user cost model">
             <button
               type="button"
@@ -456,13 +456,13 @@ export const Sidebar = ({
           </div>
           <p className="field-hint">
             {c.costModel === 'included'
-              ? 'Everyone uses free quota first, then paid plans add extra usage on top.'
-              : 'Paid users leave the free pool; only non-paying users incur free usage.'}
+              ? 'Every paid user starts as a free user. Base usage is counted for the entire audience, with paid tier usage added on top.'
+              : 'Paid users leave the free pool. Only non-paying users incur baseline free usage; costs are separate.'}
           </p>
         </div>
         <div className="input-grid-2">
           <Field id="v2-free-cost" label="Free User Cost" suffix={`${currencySymbol}/mo`} step={0.05} value={c.freeUserCost} onChange={(v) => setCost('freeUserCost', v)} />
-          <Field id="v2-active-free" label="Active Free %" value={c.activeFreePct ?? 100} onChange={(v) => setCost('activeFreePct', Math.min(100, v))} />
+          <Field id="v2-active-free" label="Active Free Users (%)" value={c.activeFreePct ?? 100} onChange={(v) => setCost('activeFreePct', Math.min(100, v))} />
         </div>
         <div className="input-grid-2">
           <Field id="v2-infra" label="Infrastructure" suffix={currencySymbol} value={c.infrastructureCost} onChange={(v) => setCost('infrastructureCost', v)} />
