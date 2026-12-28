@@ -47,7 +47,9 @@ export const DashboardCards = ({ calc, currencySymbol }) => {
       value: ltvCacDisplay,
       sub: calc.saas.ltvCacRatio === null
         ? `Avg customer earns ${formatCompactMoney(calc.saas.ltv, currencySymbol)} · ${cacText}`
-        : `Earns ${formatCompactMoney(calc.saas.ltv, currencySymbol)} vs ${cacText} (aim for 3x+)`,
+        : calc.profitability.profit < 0 && calc.saas.ltvCacRatio >= 3
+          ? `Paid users only (${formatCompactMoney(calc.saas.ltv, currencySymbol)} vs ${cacText}); excludes free users & bills`
+          : `Earns ${formatCompactMoney(calc.saas.ltv, currencySymbol)} vs ${cacText} (aim for 3x+)`,
       icon: Target,
       color: calc.saas.ltvCacRatio !== null && calc.saas.ltvCacRatio >= 3 ? '#34d399' : calc.saas.ltvCacRatio === null ? '#94a3b8' : calc.saas.ltvCacRatio < 1 ? '#f87171' : '#fbbf24',
       tone: calc.saas.ltvCacRatio !== null && calc.saas.ltvCacRatio >= 3 ? 'pos' : calc.saas.ltvCacRatio === null ? '' : calc.saas.ltvCacRatio < 1 ? 'neg' : 'warn',

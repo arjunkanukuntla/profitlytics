@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getCadenceMultiplier } from '../utils/v1Engine';
+import { getCurrencyByCode } from '../utils/currencies';
 
 const STORAGE_KEY = 'profitlytics_v2_clean_scenarios';
 
@@ -283,6 +284,11 @@ export const mapV1ToV2 = (v1Data) => {
   }
   if (v1Data.adModel && typeof v1Data.adModel === 'object') {
     scenario.adModel = deepMerge(v1Data.adModel, DEFAULT_SCENARIO.adModel);
+  }
+  const curCode = v1Data.currencyCode || v1Data.currency?.code;
+  if (curCode) {
+    const cur = getCurrencyByCode(curCode);
+    scenario.capital.cashInBank = cur.defaultCash ?? scenario.capital.cashInBank;
   }
 
   return scenario;

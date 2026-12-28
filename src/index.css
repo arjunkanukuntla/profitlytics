@@ -1158,6 +1158,72 @@ button:disabled {
   background: linear-gradient(135deg, rgba(16, 185, 129, 0.09), rgba(13, 20, 36, 0.97) 58%);
 }
 
+.recs-card.card-accent-neg {
+  border-color: rgba(239, 68, 68, 0.28);
+  border-left: 4px solid var(--error-color);
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.09), rgba(13, 20, 36, 0.97) 58%);
+}
+
+.recs-card.card-accent-info {
+  border-color: rgba(99, 102, 241, 0.28);
+  border-left: 4px solid var(--accent-color);
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.09), rgba(13, 20, 36, 0.97) 58%);
+}
+
+.more-options-toggle {
+  width: 100%;
+  margin: 0.35rem 0 0.25rem;
+  padding: 0.65rem 0.75rem;
+  min-height: 40px;
+  border-radius: 9px;
+  border: 1px dashed rgba(129, 140, 248, 0.42);
+  background: rgba(99, 102, 241, 0.08);
+  color: #c7d2fe;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.more-options-toggle:hover,
+.more-options-toggle.open {
+  background: rgba(99, 102, 241, 0.16);
+  border-color: rgba(129, 140, 248, 0.65);
+  color: #ffffff;
+}
+
+.active-notes-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.active-notes-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.active-note-chip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  border-radius: 6px;
+  padding: 3px 8px;
+  min-height: 26px;
+}
+
+.active-note-chip:hover {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
+
 .recs-head {
   margin-bottom: 0.85rem;
 }

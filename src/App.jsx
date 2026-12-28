@@ -35,6 +35,7 @@ import {
   formatCompactMoney,
 } from './utils/currencies.js';
 import { calculateV1 } from './utils/v1Engine.js';
+import { buildV1Recommendations } from './utils/recommendations.js';
 import {
   encodeStateToHash,
   decodeStateFromSearch,
@@ -219,6 +220,7 @@ const App = () => {
   const [isSimulatorMode, setIsSimulatorMode] = useState(false);
   const [isAdvancedMetricsOpen, setIsAdvancedMetricsOpen] = useState(false);
   const [showBreakdown, setShowBreakdown] = useState(true);
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
   const [importError, setImportError] = useState('');
   const [expandedAnnualId, setExpandedAnnualId] = useState(null);
@@ -546,36 +548,37 @@ const App = () => {
     };
   }, [state, simGrowth, simCostReduction, simInfraScale, simPriceChange, simConvChange, simChurnChange, financials.profit, financials.margin]);
 
-  const recommendations = useMemo(() => {
-    if (state.mode === 'total' || financials.totalInflow === 0) return [];
-    const tips = [];
+  const recommendationReport = useMemo(
+    () => buildV1Recommendations(state, financials, currency),
+    [state, financials, currency]
+  );
 
-    if (financials.profit < 0) {
-      const culprits = [
-        { name: 'Free Tier Usage', value: financials.freeCost, advice: 'Lower free usage quota, restrict to a one-time trial, reduce Active Free %, or test ad revenue offset.' },
-        { name: 'Fixed Expenses', value: financials.expenses, advice: 'Trim marketing spend or monthly server/tool overhead.' },
-        { name: 'Platform & Flat Fees', value: financials.totalFees, advice: `Compare ${state.commissionName} (${state.commissionRate}% + ${currency.symbol}${state.flatFeePerTxn}) against lower-fee web billing.` },
-        { name: 'Paid Tier Usage', value: financials.paidUsageCost, advice: 'Optimize resource cost per unit or cap heavy tier allowances.' },
-      ].sort((a, b) => b.value - a.value);
-      const top = culprits[0];
-      tips.push({
-        priority: 'High',
-        title: `Largest cost driver: ${top.name}`,
-        text: `${top.name} (${formatMoney(top.value, currency.symbol)}) is currently your biggest monthly outflow. ${top.advice}`,
-      });
+  const activeHiddenNotes = useMemo(() => {
+    const notes = [];
+    if (state.mode === 'paid' && state.taxMode === 'inclusive' && state.taxRatePct > 0) {
+      notes.push(`${state.taxRatePct}% GST/tax incl. (gross rev shown excl. tax)`);
+    } else if (state.mode === 'paid' && state.taxRatePct > 0) {
+      notes.push(`${state.taxRatePct}% tax excl.`);
     }
-
-    const thinPlans = financials.planBreakdowns.filter((p) => p.effectiveMonthlyPrice > 0 && p.unitMarginPct < 25);
-    if (thinPlans.length > 0) {
-      tips.push({
-        priority: 'Medium',
-        title: `Very little profit left (<25%): ${thinPlans.map((p) => p.name).join(', ')}`,
-        text: 'After taxes, fees, and what it costs to serve each user, these plans keep less than 25% of the price as profit.',
-      });
+    if (state.activeFreePct < 100) {
+      notes.push(`${state.activeFreePct}% free users active`);
     }
-
-    return tips;
-  }, [state.mode, state.commissionName, state.commissionRate, state.flatFeePerTxn, financials, currency.symbol]);
+    if (state.freeModel === 'trial') {
+      notes.push(`${state.trialDays}d trial (${state.newSignupsPct}% new/mo)`);
+    } else if (state.freeCadence !== 'monthly') {
+      notes.push(`Free quota: ${state.freeCadence === 'one_time' ? `once on signup (${state.newSignupsPct}% new/mo)` : state.freeCadence}`);
+    }
+    if (state.mode === 'paid' && state.flatFeePerTxn > 0) {
+      notes.push(`+${currency.symbol}${state.flatFeePerTxn} flat fee/payment`);
+    }
+    if (state.adModel?.enabled) {
+      notes.push('Ads/sponsors ON');
+    }
+    if (state.mode === 'paid' && state.targetProfit > 0) {
+      notes.push(`Goal: ${formatMoney(state.targetProfit, currency.symbol)}/mo`);
+    }
+    return notes;
+  }, [state, currency.symbol]);
 
   const selectedPresetId = useMemo(() => {
     if (state.isCustomCommission) return 'custom';
@@ -635,13 +638,15 @@ const App = () => {
     ].sort((a, b) => b.val - a.val);
     const biggest = costs[0]?.val > 0 ? costs[0] : null;
     const isProfit = financials.profit > 0;
+    const isThin = isProfit && financials.margin < 15;
     const isBreakEven = financials.profit === 0;
     const diffUsers = financials.breakEven && !financials.breakEven.unreachable && !financials.breakEven.alreadyMet
       ? Math.max(0, financials.breakEven.users - financials.totalPaidUsers)
       : 0;
 
     return {
-      tone: isProfit ? 'pos' : isBreakEven ? 'neutral' : 'neg',
+      tone: isThin ? 'neutral' : isProfit ? 'pos' : isBreakEven ? 'neutral' : 'neg',
+      kind: isThin ? 'thin' : isProfit ? 'profit' : isBreakEven ? 'breakeven' : 'loss',
       headline: isProfit
         ? `You bring in ${formatMoney(financials.totalInflow, currency.symbol)}/mo and spend ${formatMoney(financials.totalCost, currency.symbol)}/mo, keeping ${formatMoney(financials.profit, currency.symbol)}/mo.`
         : isBreakEven
@@ -714,11 +719,11 @@ const App = () => {
             : 'Model subscription revenue, fees, user costs, break-even, and net profit separately.'}
         </p>
 
-        {/* Section 1: Audience & Unit Cost */}
-        <Accordion id="sec-audience" title="Audience & Unit Cost" defaultOpen={true}>
+        {/* Section 1: Basics & Users (kept ultra-simple for first-time builders) */}
+        <Accordion id="sec-audience" title="1. Basics & Users" defaultOpen={true}>
           <div className="input-grid-2">
             <div className="input-group">
-              <label htmlFor="v1-currency">Currency Selector</label>
+              <label htmlFor="v1-currency">Currency</label>
               <select
                 id="v1-currency"
                 value={state.currencyCode}
@@ -760,7 +765,7 @@ const App = () => {
               />
             </div>
             <div className="input-group">
-              <label htmlFor="v1-unit-cost">{state.unitType === 'unit' ? `Unit Cost (${currency.symbol})` : `Cost per ${unitMeta.singular} (${currency.symbol})`}</label>
+              <label htmlFor="v1-unit-cost">{state.unitType === 'unit' ? `Cost per unit (${currency.symbol})` : `Cost per ${unitMeta.singular} (${currency.symbol})`}</label>
               <input
                 id="v1-unit-cost"
                 type="number"
@@ -772,9 +777,25 @@ const App = () => {
             </div>
           </div>
 
+          <div className="input-group">
+            <label htmlFor="v1-free-usage-basic">
+              {state.unitType === 'user'
+                ? 'Free usage multiplier per user (usually 1)'
+                : `Free ${unitMeta.plural} per user (${state.freeCadence === 'one_time' ? 'on signup' : state.freeCadence})`}
+            </label>
+            <input
+              id="v1-free-usage-basic"
+              type="number"
+              min="0"
+              step="0.5"
+              value={state.freeUsage}
+              onChange={(e) => updateField('freeUsage', Math.max(0, parseFloat(e.target.value) || 0))}
+            />
+          </div>
+
           {state.mode === 'paid' && (
             <div className="input-group">
-              <span className="field-label-text">User Cost Model</span>
+              <span className="field-label-text">How do free users count?</span>
               <div className="mode-toggle compact" role="group" aria-label="User cost model">
                 <button
                   type="button"
@@ -802,9 +823,9 @@ const App = () => {
           )}
         </Accordion>
 
-        {/* Section 2: Subscription Tiers */}
+        {/* Section 2: Your Price & Paying Users */}
         {state.mode === 'paid' && (
-          <Accordion id="sec-tiers" title="Subscription Tiers" badge={`${state.plans.length}`} defaultOpen={true}>
+          <Accordion id="sec-tiers" title="2. Price & Paying Users" badge={`${state.plans.length}`} defaultOpen={true}>
             {financials.totalConvWarning && (
               <div className="inline-warning" role="alert">
                 <AlertTriangle size={14} aria-hidden="true" />
@@ -849,7 +870,9 @@ const App = () => {
                         />
                       </div>
                       <div>
-                        <label htmlFor={`plan-usage-${plan.id}`}>{unitMeta.plural} / mo</label>
+                        <label htmlFor={`plan-usage-${plan.id}`}>
+                          {state.unitType === 'user' ? 'Usage multiplier' : `${unitMeta.plural} / mo`}
+                        </label>
                         <input
                           id={`plan-usage-${plan.id}`}
                           type="number"
@@ -928,109 +951,11 @@ const App = () => {
           </Accordion>
         )}
 
-        {/* Section 3: Free Tier, Trial & Reset Cadence */}
-        <Accordion id="sec-free" title="Free Tier & Trial Rules" badge={state.freeCadence === 'one_time' ? 'One-time' : state.freeModel === 'trial' ? `${state.trialDays}d trial` : state.freeCadence}>
-          <div className="input-group">
-            <span className="field-label-text">Access Structure</span>
-            <div className="mode-toggle compact" role="group" aria-label="Free tier access model">
-              <button
-                type="button"
-                className={`mode-btn ${state.freeModel === 'freemium' ? 'active' : ''}`}
-                aria-pressed={state.freeModel === 'freemium'}
-                onClick={() => updateField('freeModel', 'freemium')}
-              >
-                Freemium
-              </button>
-              <button
-                type="button"
-                className={`mode-btn ${state.freeModel === 'trial' ? 'active' : ''}`}
-                aria-pressed={state.freeModel === 'trial'}
-                onClick={() => updateField('freeModel', 'trial')}
-              >
-                Free Trial
-              </button>
-            </div>
-          </div>
-
-          <div className="input-grid-2">
+        {/* Section 3: Monthly Bills & Store Fee (always visible for beginners) */}
+        <Accordion id="sec-expenses" title="3. Monthly Bills & Store Fee" defaultOpen={true}>
+          {state.mode === 'paid' && (
             <div className="input-group">
-              <label htmlFor="v1-free-usage">Free {unitMeta.plural}</label>
-              <input
-                id="v1-free-usage"
-                type="number"
-                min="0"
-                step="0.5"
-                value={state.freeUsage}
-                onChange={(e) => updateField('freeUsage', Math.max(0, parseFloat(e.target.value) || 0))}
-              />
-            </div>
-            <div className="input-group">
-              <label htmlFor="v1-free-cadence">Resets</label>
-              <select
-                id="v1-free-cadence"
-                value={state.freeCadence}
-                onChange={(e) => updateField('freeCadence', e.target.value)}
-              >
-                <option value="monthly">Every month</option>
-                <option value="weekly">Every week (x4.33)</option>
-                <option value="daily">Every day (x30)</option>
-                <option value="one_time">Once on signup</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="input-grid-2">
-            <div className="input-group">
-              <label htmlFor="v1-active-free">Active free users (%)</label>
-              <input
-                id="v1-active-free"
-                type="number"
-                min="0"
-                max="100"
-                value={state.activeFreePct}
-                onChange={(e) => updateField('activeFreePct', Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
-              />
-              <p className="field-hint">Lower if idle signups cost nothing.</p>
-            </div>
-            {(state.freeModel === 'trial' || state.freeCadence === 'one_time') && (
-              <div className="input-group">
-                <label htmlFor="v1-new-signups">New signups / mo (%)</label>
-                <input
-                  id="v1-new-signups"
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={state.newSignupsPct}
-                  onChange={(e) => updateField('newSignupsPct', Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
-                />
-              </div>
-            )}
-          </div>
-
-          {state.freeModel === 'trial' && state.freeCadence !== 'one_time' && (
-            <div className="input-group">
-              <label htmlFor="v1-trial-days">Trial Length (days)</label>
-              <input
-                id="v1-trial-days"
-                type="number"
-                min="1"
-                max="90"
-                value={state.trialDays}
-                onChange={(e) => updateField('trialDays', Math.max(1, parseInt(e.target.value, 10) || 14))}
-              />
-            </div>
-          )}
-
-          <p className="field-hint tabular-nums">
-            Effective billable free load: {financials.freeUsersToCharge.toLocaleString()} users x {financials.unitsPerFreeUser.toFixed(1)} units/mo = {formatMoney(financials.freeCost, currency.symbol, 2)}.
-          </p>
-        </Accordion>
-
-        {/* Section 4: Platform Fees & Taxes */}
-        {state.mode === 'paid' && (
-          <Accordion id="sec-fees" title="Platform Fees & Tax" badge={`${state.commissionRate}%`}>
-            <div className="input-group">
-              <label htmlFor="v1-fee-preset">Fee Preset (example assumptions)</label>
+              <label htmlFor="v1-fee-preset">Payment / App Store Fee</label>
               <select id="v1-fee-preset" value={selectedPresetId} onChange={(e) => handlePresetChange(e.target.value)}>
                 {FEE_PRESETS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -1038,67 +963,29 @@ const App = () => {
                   </option>
                 ))}
               </select>
+              {state.isCustomCommission && (
+                <div style={{ marginTop: '0.5rem' }}>
+                  <label htmlFor="v1-comm-pct">Custom fee (%)</label>
+                  <input
+                    id="v1-comm-pct"
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={state.commissionRate}
+                    onChange={(e) =>
+                      setState((prev) => ({
+                        ...prev,
+                        isCustomCommission: true,
+                        commissionName: 'Custom',
+                        commissionRate: Math.max(0, parseFloat(e.target.value) || 0),
+                      }))
+                    }
+                  />
+                </div>
+              )}
             </div>
+          )}
 
-            <div className="input-grid-2">
-              <div className="input-group">
-                <label htmlFor="v1-comm-pct">Platform Commission (%)</label>
-                <input
-                  id="v1-comm-pct"
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  value={state.commissionRate}
-                  onChange={(e) =>
-                    setState((prev) => ({
-                      ...prev,
-                      isCustomCommission: true,
-                      commissionName: 'Custom',
-                      commissionRate: Math.max(0, parseFloat(e.target.value) || 0),
-                    }))
-                  }
-                />
-              </div>
-              <div className="input-group">
-                <label htmlFor="v1-flat-fee">Fixed fee / payment ({currency.symbol})</label>
-                <input
-                  id="v1-flat-fee"
-                  type="number"
-                  min="0"
-                  step="0.05"
-                  value={state.flatFeePerTxn}
-                  onChange={(e) => updateField('flatFeePerTxn', Math.max(0, parseFloat(e.target.value) || 0))}
-                />
-              </div>
-            </div>
-
-            <div className="input-grid-2">
-              <div className="input-group">
-                <label htmlFor="v1-tax-mode">Price includes tax?</label>
-                <select id="v1-tax-mode" value={state.taxMode} onChange={(e) => updateField('taxMode', e.target.value)}>
-                  <option value="exclusive">No (tax added on top)</option>
-                  <option value="inclusive">Yes (GST/VAT inside price)</option>
-                </select>
-              </div>
-              <div className="input-group">
-                <label htmlFor="v1-tax-rate">Tax Rate (%)</label>
-                <input
-                  id="v1-tax-rate"
-                  type="number"
-                  min="0"
-                  max="50"
-                  step="0.5"
-                  value={state.taxRatePct}
-                  onChange={(e) => updateField('taxRatePct', Math.min(50, Math.max(0, parseFloat(e.target.value) || 0)))}
-                />
-              </div>
-            </div>
-            <p className="field-hint">Rates are editable assumptions, not provider guarantees or tax advice.</p>
-          </Accordion>
-        )}
-
-        {/* Section 5: Fixed Expenses & Target Profit */}
-        <Accordion id="sec-expenses" title="Fixed Expenses & Target Profit">
           <div className="input-grid-2">
             <div className="input-group">
               <label htmlFor="v1-mkt">Marketing / Ads ({currency.symbol}/mo)</label>
@@ -1121,143 +1008,298 @@ const App = () => {
               />
             </div>
           </div>
-
-          {state.mode === 'paid' && (
-            <div className="input-group">
-              <label htmlFor="v1-target-profit">Target Monthly Profit ({currency.symbol})</label>
-              <input
-                id="v1-target-profit"
-                type="number"
-                min="0"
-                value={state.targetProfit}
-                onChange={(e) => updateField('targetProfit', Math.max(0, parseFloat(e.target.value) || 0))}
-              />
-              <p className="field-hint">Solves the paid users and conversion % needed to reach this monthly net profit.</p>
-            </div>
-          )}
         </Accordion>
 
-        {/* Section 6: Optional Ad & Sponsorship Revenue */}
-        <Accordion id="sec-ads" title="Ad & Sponsorship Revenue" badge={state.adModel.enabled ? 'On' : 'Off'}>
-          <label className="switch-row" htmlFor="v1-ads-enabled">
-            <span>Model ad revenue on free users</span>
-            <input
-              id="v1-ads-enabled"
-              type="checkbox"
-              className="native-checkbox"
-              checked={state.adModel.enabled}
-              onChange={(e) => updateAd('enabled', e.target.checked)}
-            />
-          </label>
+        {/* Single calm toggle for power options so first-time builders aren't overwhelmed */}
+        <button
+          type="button"
+          className={`more-options-toggle ${showMoreOptions ? 'open' : ''}`}
+          aria-expanded={showMoreOptions}
+          onClick={() => setShowMoreOptions((v) => !v)}
+        >
+          <span>{showMoreOptions ? 'Hide extra options' : '+ More options (trials, tax, ads, what-if)'}</span>
+          {!showMoreOptions && activeHiddenNotes.length > 0 && (
+            <span className="calc-section-badge">{activeHiddenNotes.length} active</span>
+          )}
+        </button>
 
-          {state.adModel.enabled && (
-            <>
+        {showMoreOptions && (
+          <>
+            <Accordion id="sec-free" title="Free Tier & Trial Rules" badge={state.freeCadence === 'one_time' ? 'One-time' : state.freeModel === 'trial' ? `${state.trialDays}d trial` : state.freeCadence} defaultOpen={state.activeFreePct < 100 || state.freeModel === 'trial' || state.freeCadence !== 'monthly'}>
+              <div className="input-group">
+                <span className="field-label-text">Access Structure</span>
+                <div className="mode-toggle compact" role="group" aria-label="Free tier access model">
+                  <button
+                    type="button"
+                    className={`mode-btn ${state.freeModel === 'freemium' ? 'active' : ''}`}
+                    aria-pressed={state.freeModel === 'freemium'}
+                    onClick={() => updateField('freeModel', 'freemium')}
+                  >
+                    Freemium
+                  </button>
+                  <button
+                    type="button"
+                    className={`mode-btn ${state.freeModel === 'trial' ? 'active' : ''}`}
+                    aria-pressed={state.freeModel === 'trial'}
+                    onClick={() => updateField('freeModel', 'trial')}
+                  >
+                    Free Trial
+                  </button>
+                </div>
+              </div>
+
               <div className="input-grid-2">
                 <div className="input-group">
-                  <label htmlFor="v1-ad-elig">Ad-eligible free %</label>
+                  <label htmlFor="v1-free-cadence">Resets</label>
+                  <select
+                    id="v1-free-cadence"
+                    value={state.freeCadence}
+                    onChange={(e) => updateField('freeCadence', e.target.value)}
+                  >
+                    <option value="monthly">Every month</option>
+                    <option value="weekly">Every week (x4.33)</option>
+                    <option value="daily">Every day (x30)</option>
+                    <option value="one_time">Once on signup</option>
+                  </select>
+                </div>
+                <div className="input-group">
+                  <label htmlFor="v1-active-free">Active free users (%)</label>
                   <input
-                    id="v1-ad-elig"
+                    id="v1-active-free"
                     type="number"
                     min="0"
                     max="100"
-                    value={state.adModel.adEligiblePct}
-                    onChange={(e) => updateAd('adEligiblePct', Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
+                    value={state.activeFreePct}
+                    onChange={(e) => updateField('activeFreePct', Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
                   />
                 </div>
+              </div>
+
+              {(state.freeModel === 'trial' || state.freeCadence === 'one_time') && (
+                <div className="input-grid-2">
+                  <div className="input-group">
+                    <label htmlFor="v1-new-signups">New signups / mo (%)</label>
+                    <input
+                      id="v1-new-signups"
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={state.newSignupsPct}
+                      onChange={(e) => updateField('newSignupsPct', Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
+                    />
+                  </div>
+                  {state.freeModel === 'trial' && state.freeCadence !== 'one_time' && (
+                    <div className="input-group">
+                      <label htmlFor="v1-trial-days">Trial Length (days)</label>
+                      <input
+                        id="v1-trial-days"
+                        type="number"
+                        min="1"
+                        max="90"
+                        value={state.trialDays}
+                        onChange={(e) => updateField('trialDays', Math.max(1, parseInt(e.target.value, 10) || 14))}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <p className="field-hint tabular-nums">
+                Counting {financials.freeUsersToCharge.toLocaleString()} active free users = {formatMoney(financials.freeCost, currency.symbol, 2)}/mo. Lower Active Free % if idle signups cost nothing.
+              </p>
+            </Accordion>
+
+            {state.mode === 'paid' && (
+              <Accordion id="sec-fees" title="Tax / GST, Flat Fee & Goal" defaultOpen={state.taxRatePct > 0 || state.flatFeePerTxn > 0 || state.targetProfit > 0}>
+                <div className="input-grid-2">
+                  <div className="input-group">
+                    <label htmlFor="v1-comm-pct-adv">Fee (%)</label>
+                    <input
+                      id="v1-comm-pct-adv"
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={state.commissionRate}
+                      onChange={(e) =>
+                        setState((prev) => ({
+                          ...prev,
+                          isCustomCommission: true,
+                          commissionName: 'Custom',
+                          commissionRate: Math.max(0, parseFloat(e.target.value) || 0),
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label htmlFor="v1-flat-fee">Flat fee / payment ({currency.symbol})</label>
+                    <input
+                      id="v1-flat-fee"
+                      type="number"
+                      min="0"
+                      step="0.05"
+                      value={state.flatFeePerTxn}
+                      onChange={(e) => updateField('flatFeePerTxn', Math.max(0, parseFloat(e.target.value) || 0))}
+                    />
+                  </div>
+                </div>
+
+                <div className="input-grid-2">
+                  <div className="input-group">
+                    <label htmlFor="v1-tax-mode">Price includes tax?</label>
+                    <select id="v1-tax-mode" value={state.taxMode} onChange={(e) => updateField('taxMode', e.target.value)}>
+                      <option value="exclusive">No (added on top)</option>
+                      <option value="inclusive">Yes (GST/VAT inside)</option>
+                    </select>
+                  </div>
+                  <div className="input-group">
+                    <label htmlFor="v1-tax-rate">Tax Rate (%)</label>
+                    <input
+                      id="v1-tax-rate"
+                      type="number"
+                      min="0"
+                      max="50"
+                      step="0.5"
+                      value={state.taxRatePct}
+                      onChange={(e) => updateField('taxRatePct', Math.min(50, Math.max(0, parseFloat(e.target.value) || 0)))}
+                    />
+                  </div>
+                </div>
+
                 <div className="input-group">
-                  <label htmlFor="v1-ad-imp">Impressions / user / mo</label>
+                  <label htmlFor="v1-target-profit">Target Monthly Profit ({currency.symbol})</label>
                   <input
-                    id="v1-ad-imp"
+                    id="v1-target-profit"
                     type="number"
                     min="0"
-                    value={state.adModel.impressionsPerUser}
-                    onChange={(e) => updateAd('impressionsPerUser', Math.max(0, parseFloat(e.target.value) || 0))}
+                    value={state.targetProfit}
+                    onChange={(e) => updateField('targetProfit', Math.max(0, parseFloat(e.target.value) || 0))}
                   />
+                  <p className="field-hint">Shows how many paid users you need to earn this much per month.</p>
                 </div>
+              </Accordion>
+            )}
+
+            <Accordion id="sec-ads" title="Ad & Sponsorship Revenue" badge={state.adModel.enabled ? 'On' : 'Off'} defaultOpen={state.adModel.enabled}>
+              <label className="switch-row" htmlFor="v1-ads-enabled">
+                <span>Model ad revenue on free users</span>
+                <input
+                  id="v1-ads-enabled"
+                  type="checkbox"
+                  className="native-checkbox"
+                  checked={state.adModel.enabled}
+                  onChange={(e) => updateAd('enabled', e.target.checked)}
+                />
+              </label>
+
+              {state.adModel.enabled && (
+                <>
+                  <div className="input-grid-2">
+                    <div className="input-group">
+                      <label htmlFor="v1-ad-elig">Ad-eligible free %</label>
+                      <input
+                        id="v1-ad-elig"
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={state.adModel.adEligiblePct}
+                        onChange={(e) => updateAd('adEligiblePct', Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
+                      />
+                    </div>
+                    <div className="input-group">
+                      <label htmlFor="v1-ad-imp">Views / user / mo</label>
+                      <input
+                        id="v1-ad-imp"
+                        type="number"
+                        min="0"
+                        value={state.adModel.impressionsPerUser}
+                        onChange={(e) => updateAd('impressionsPerUser', Math.max(0, parseFloat(e.target.value) || 0))}
+                      />
+                    </div>
+                    <div className="input-group">
+                      <label htmlFor="v1-ad-rpm">Earned per 1,000 views</label>
+                      <input
+                        id="v1-ad-rpm"
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        value={state.adModel.rpm}
+                        onChange={(e) => updateAd('rpm', Math.max(0, parseFloat(e.target.value) || 0))}
+                      />
+                    </div>
+                    <div className="input-group">
+                      <label htmlFor="v1-ad-fill">Ads filled (%)</label>
+                      <input
+                        id="v1-ad-fill"
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={state.adModel.fillRatePct}
+                        onChange={(e) => updateAd('fillRatePct', Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
+                      />
+                    </div>
+                  </div>
+                  <div className="input-group">
+                    <label htmlFor="v1-ad-sponsor">Monthly Sponsorships ({currency.symbol})</label>
+                    <input
+                      id="v1-ad-sponsor"
+                      type="number"
+                      min="0"
+                      value={state.adModel.sponsorshipMonthly}
+                      onChange={(e) => updateAd('sponsorshipMonthly', Math.max(0, parseFloat(e.target.value) || 0))}
+                    />
+                  </div>
+                  <p className="field-hint">Ad payouts vary by country and niche. Use your own rough estimate.</p>
+                </>
+              )}
+            </Accordion>
+
+            <Accordion id="sec-advanced" title="Churn, CAC & What-If Sliders">
+              <div className="input-grid-2">
                 <div className="input-group">
-                  <label htmlFor="v1-ad-rpm">Earned per 1,000 views (RPM)</label>
+                  <label htmlFor="v1-churn">Monthly Cancel % (Churn)</label>
                   <input
-                    id="v1-ad-rpm"
+                    id="v1-churn"
                     type="number"
                     min="0"
                     step="0.1"
-                    value={state.adModel.rpm}
-                    onChange={(e) => updateAd('rpm', Math.max(0, parseFloat(e.target.value) || 0))}
+                    value={state.churnRate}
+                    onChange={(e) => updateField('churnRate', Math.max(0, parseFloat(e.target.value) || 0))}
                   />
                 </div>
                 <div className="input-group">
-                  <label htmlFor="v1-ad-fill">Ads actually filled (%)</label>
+                  <label htmlFor="v1-cac">Cost to win 1 buyer ({currency.symbol})</label>
                   <input
-                    id="v1-ad-fill"
+                    id="v1-cac"
                     type="number"
                     min="0"
-                    max="100"
-                    value={state.adModel.fillRatePct}
-                    onChange={(e) => updateAd('fillRatePct', Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
+                    value={state.cac}
+                    onChange={(e) => updateField('cac', Math.max(0, parseFloat(e.target.value) || 0))}
                   />
                 </div>
               </div>
-              <div className="input-group">
-                <label htmlFor="v1-ad-sponsor">Monthly Sponsorships ({currency.symbol})</label>
+              <label className="switch-row" htmlFor="v1-adv-metrics">
+                <span>Show LTV / CAC / Payback</span>
                 <input
-                  id="v1-ad-sponsor"
-                  type="number"
-                  min="0"
-                  value={state.adModel.sponsorshipMonthly}
-                  onChange={(e) => updateAd('sponsorshipMonthly', Math.max(0, parseFloat(e.target.value) || 0))}
+                  id="v1-adv-metrics"
+                  type="checkbox"
+                  className="native-checkbox"
+                  checked={isAdvancedMetricsOpen}
+                  onChange={(e) => setIsAdvancedMetricsOpen(e.target.checked)}
                 />
-              </div>
-              <p className="field-hint">Use your own observed RPM assumptions; ad payouts vary widely by geography and niche.</p>
-            </>
-          )}
-        </Accordion>
-
-        {/* Section 7: Unit Economics & Scenario Workshop */}
-        <Accordion id="sec-advanced" title="Churn, CAC & Scenarios">
-          <div className="input-grid-2">
-            <div className="input-group">
-              <label htmlFor="v1-churn">Monthly Churn %</label>
-              <input
-                id="v1-churn"
-                type="number"
-                min="0"
-                step="0.1"
-                value={state.churnRate}
-                onChange={(e) => updateField('churnRate', Math.max(0, parseFloat(e.target.value) || 0))}
-              />
-            </div>
-            <div className="input-group">
-              <label htmlFor="v1-cac">CAC ({currency.symbol})</label>
-              <input
-                id="v1-cac"
-                type="number"
-                min="0"
-                value={state.cac}
-                onChange={(e) => updateField('cac', Math.max(0, parseFloat(e.target.value) || 0))}
-              />
-            </div>
-          </div>
-          <label className="switch-row" htmlFor="v1-adv-metrics">
-            <span>Show LTV / CAC / Payback</span>
-            <input
-              id="v1-adv-metrics"
-              type="checkbox"
-              className="native-checkbox"
-              checked={isAdvancedMetricsOpen}
-              onChange={(e) => setIsAdvancedMetricsOpen(e.target.checked)}
-            />
-          </label>
-          <label className="switch-row" htmlFor="v1-sim-toggle">
-            <span>Split-screen Scenario Workshop</span>
-            <input
-              id="v1-sim-toggle"
-              type="checkbox"
-              className="native-checkbox"
-              checked={isSimulatorMode}
-              onChange={(e) => setIsSimulatorMode(e.target.checked)}
-            />
-          </label>
-        </Accordion>
+              </label>
+              <label className="switch-row" htmlFor="v1-sim-toggle">
+                <span>Split-screen Scenario Workshop</span>
+                <input
+                  id="v1-sim-toggle"
+                  type="checkbox"
+                  className="native-checkbox"
+                  checked={isSimulatorMode}
+                  onChange={(e) => setIsSimulatorMode(e.target.checked)}
+                />
+              </label>
+            </Accordion>
+          </>
+        )}
 
         {isSimulatorMode && (
           <div className="sim-panel-inline">
@@ -1412,6 +1454,23 @@ const App = () => {
 
         {!isSimulatorMode ? (
           <>
+            {activeHiddenNotes.length > 0 && (
+              <div className="active-notes-bar" aria-label="Active extra assumptions">
+                <span className="active-notes-label">Active extras:</span>
+                {activeHiddenNotes.map((note) => (
+                  <button
+                    key={note}
+                    type="button"
+                    className="active-note-chip"
+                    onClick={() => setShowMoreOptions(true)}
+                    title="Click to view or edit in More options"
+                  >
+                    {note}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Top KPI Strip */}
             <div className="stats-grid tabular-nums">
               <div className="card stat-card stat-card-info">
@@ -1449,10 +1508,10 @@ const App = () => {
                     : 'Revenue minus all costs'}
                 </span>
               </div>
-              <div className={`card stat-card ${financials.margin > 15 ? 'stat-card-pos' : financials.margin >= 0 ? 'stat-card-warn' : 'stat-card-neg'}`}>
+              <div className={`card stat-card ${financials.totalInflow === 0 && financials.totalCost > 0 ? 'stat-card-neg' : financials.margin > 15 ? 'stat-card-pos' : financials.margin >= 0 ? 'stat-card-warn' : 'stat-card-neg'}`}>
                 <span className="stat-label">NET MARGIN (%)</span>
-                <span className={`stat-value ${financials.margin > 15 ? 'text-success' : financials.margin >= 0 ? 'text-warning' : 'text-error'}`}>
-                  {financials.margin.toFixed(2)}%
+                <span className={`stat-value ${financials.totalInflow === 0 && financials.totalCost > 0 ? 'text-error' : financials.margin > 15 ? 'text-success' : financials.margin >= 0 ? 'text-warning' : 'text-error'}`}>
+                  {financials.totalInflow === 0 ? 'No sales' : `${financials.margin.toFixed(2)}%`}
                 </span>
                 <span className="stat-sub">{financials.totalPaidUsers.toLocaleString()} paid ({financials.totalConversionPct.toFixed(1)}% conv.)</span>
               </div>
@@ -1472,21 +1531,25 @@ const App = () => {
                   <span>
                     {state.mode === 'total'
                       ? 'Pre-Revenue Cost Check'
-                      : verdictSummary.tone === 'pos'
-                        ? 'Profitable Strategy'
-                        : verdictSummary.tone === 'neutral'
-                          ? 'Break-Even Run Rate'
-                          : 'Burndown Warning'}
+                      : verdictSummary.kind === 'thin'
+                        ? `Barely Profitable (${financials.margin.toFixed(1)}% Margin)`
+                        : verdictSummary.tone === 'pos'
+                          ? 'Profitable Strategy'
+                          : verdictSummary.tone === 'neutral'
+                            ? 'Break-Even Run Rate'
+                            : 'Burndown Warning'}
                   </span>
                 </span>
                 <span className={`status-tag ${verdictSummary.tone === 'pos' ? 'pos' : verdictSummary.tone === 'neg' ? 'neg' : 'warn'}`}>
                   {state.mode === 'total'
                     ? 'Pre-Revenue'
-                    : verdictSummary.tone === 'pos'
-                      ? 'Profit'
-                      : verdictSummary.tone === 'neutral'
-                        ? 'Break-even'
-                        : 'Loss'}
+                    : verdictSummary.kind === 'thin'
+                      ? 'Thin margin'
+                      : verdictSummary.tone === 'pos'
+                        ? 'Profit'
+                        : verdictSummary.tone === 'neutral'
+                          ? 'Break-even'
+                          : 'Loss'}
                 </span>
               </div>
               <p className="verdict-headline">{verdictSummary.headline}</p>
@@ -1506,7 +1569,9 @@ const App = () => {
                 {state.mode === 'paid' && financials.breakEven && !financials.breakEven.unreachable && (
                   <span className="breakeven-pill tabular-nums">
                     <Target size={14} aria-hidden="true" />
-                    Break-even: {financials.breakEven.alreadyMet ? 'Met at 0%' : `${financials.breakEven.conversion.toFixed(2)}% (${financials.breakEven.users.toLocaleString()} users)`}
+                    {financials.breakEven.alreadyMet
+                      ? 'Break-even: Covered by ads (0 paid needed)'
+                      : `Break-even: ${financials.breakEven.conversion.toFixed(2)}% (${financials.breakEven.users.toLocaleString()} users)`}
                   </span>
                 )}
               </div>
@@ -1641,7 +1706,12 @@ const App = () => {
                     <div className={`breakdown-segment-card ${financials.freeTierNetMargin >= 0 ? 'seg-pos' : 'seg-neg'}`}>
                       <div className="breakdown-seg-name">
                         <strong>Free Users ({state.isBaselineCostsForAll ? 'Base pool' : 'Non-paying'})</strong>
-                        <span>{financials.freeUsersToCharge.toLocaleString()} users counted · {financials.unitsPerFreeUser.toFixed(1)} {unitMeta.plural}/mo</span>
+                        <span>
+                          {financials.freeUsersToCharge.toLocaleString()} counted ·{' '}
+                          {state.unitType === 'user' && financials.unitsPerFreeUser === 1
+                            ? 'fixed monthly cost/user'
+                            : `${financials.unitsPerFreeUser.toFixed(1)} ${financials.unitsPerFreeUser === 1 ? unitMeta.singular : unitMeta.plural}/mo`}
+                        </span>
                       </div>
                       <div className="breakdown-metric">
                         <span className="breakdown-metric-label">Revenue</span>
@@ -1731,13 +1801,19 @@ const App = () => {
               <div className="stats-grid-3 tabular-nums">
                 <div className={`card stat-card ${financials.ltv > 0 ? 'stat-card-pos' : ''}`}>
                   <span className="stat-label">LIFETIME VALUE (LTV)</span>
-                  <span className={`stat-value ${financials.ltv > 0 ? 'text-success' : ''}`}>{formatMoney(financials.ltv, currency.symbol)}</span>
-                  <span className="stat-sub">Profit-adjusted · Rev LTV: {formatMoney(financials.ltvRevenue, currency.symbol)}</span>
+                  <span className={`stat-value ${financials.ltv > 0 ? 'text-success' : ''}`}>
+                    {financials.ltv === Infinity ? 'Infinite' : formatMoney(financials.ltv, currency.symbol)}
+                  </span>
+                  <span className="stat-sub">
+                    {financials.ltv === Infinity
+                      ? 'Set churn > 0% for a finite LTV'
+                      : `Profit-adjusted · Rev LTV: ${formatMoney(financials.ltvRevenue, currency.symbol)}`}
+                  </span>
                 </div>
                 <div className={`card stat-card ${financials.ltvCacRatio >= 3 ? 'stat-card-pos' : financials.ltvCacRatio >= 1 ? 'stat-card-warn' : 'stat-card-neg'}`}>
                   <span className="stat-label">LTV / CAC RATIO</span>
                   <span className={`stat-value ${financials.ltvCacRatio >= 3 ? 'text-success' : financials.ltvCacRatio >= 1 ? 'text-warning' : 'text-error'}`}>
-                    {financials.ltvCacRatio.toFixed(2)}x
+                    {financials.ltvCacRatio === Infinity ? 'Infinite' : `${financials.ltvCacRatio.toFixed(2)}x`}
                   </span>
                   <span className="stat-sub">CAC: {formatMoney(state.cac, currency.symbol)} · Healthy target: &gt; 3.0x</span>
                 </div>
@@ -1751,39 +1827,40 @@ const App = () => {
               </div>
             )}
 
-            {/* Strategic Recommendations / Model Observations */}
-            {recommendations.length > 0 ? (
-              <div className="card recs-card">
-                <div className="panel-heading-row recs-head">
-                  <Lightbulb size={18} className="text-warning" aria-hidden="true" />
-                  <h2 className="panel-heading">Strategic Recommendations</h2>
-                </div>
+            {/* Honest Recommendations Card (handles loss, thin 0-15%, moderate, strong, pre-revenue, and 0 sales) */}
+            <div className={`card recs-card ${recommendationReport.tone === 'pos' ? 'card-accent-pos' : recommendationReport.tone === 'neg' ? 'card-accent-neg' : recommendationReport.tone === 'info' ? 'card-accent-info' : ''}`}>
+              <div className="panel-heading-row recs-head">
+                {recommendationReport.tone === 'pos' ? (
+                  <CheckCircle2 size={18} className="text-success" aria-hidden="true" />
+                ) : recommendationReport.tone === 'neg' ? (
+                  <AlertTriangle size={18} className="text-error" aria-hidden="true" />
+                ) : (
+                  <Lightbulb size={18} className={recommendationReport.tone === 'info' ? 'accent-icon' : 'text-warning'} aria-hidden="true" />
+                )}
+                <h2 className="panel-heading">{recommendationReport.heading}</h2>
+                <span className={`status-tag ${recommendationReport.tone === 'pos' ? 'pos' : recommendationReport.tone === 'neg' ? 'neg' : 'warn'}`}>
+                  {recommendationReport.badge}
+                </span>
+              </div>
+              <p className="rec-body" style={{ marginBottom: recommendationReport.tips.length > 0 ? '0.85rem' : 0 }}>
+                {recommendationReport.summary}
+              </p>
+              {recommendationReport.tips.length > 0 && (
                 <div className="recs-list">
-                  {recommendations.map((rec, i) => (
+                  {recommendationReport.tips.map((rec, i) => (
                     <div key={i} className={`rec-item ${rec.priority === 'High' ? 'rec-high' : 'rec-medium'}`}>
                       <div>
                         <div className="rec-title">{rec.title}</div>
                         <p className="rec-body">{rec.text}</p>
                       </div>
-                      <span className={`status-tag ${rec.priority === 'High' ? 'neg' : 'warn'}`}>{rec.priority} Priority</span>
+                      <span className={`status-tag ${rec.priority === 'High' ? 'neg' : rec.priority === 'Low' ? 'pos' : 'warn'}`}>
+                        {rec.priority} Priority
+                      </span>
                     </div>
                   ))}
                 </div>
-              </div>
-            ) : (
-              state.mode === 'paid' && financials.profit > 0 && (
-                <div className="card recs-card card-accent-pos">
-                  <div className="panel-heading-row">
-                    <CheckCircle2 size={18} className="text-success" aria-hidden="true" />
-                    <h2 className="panel-heading">Healthy Unit Economics</h2>
-                    <span className="status-tag pos">Profitable</span>
-                  </div>
-                  <p className="rec-body" style={{ marginTop: '0.45rem' }}>
-                    Your plan is making money every month and keeps at least 25% profit on every paid tier after fees and user costs.
-                  </p>
-                </div>
-              )
-            )}
+              )}
+            </div>
 
             {/* Static Cross-Currency Converter */}
             <div className="card converter-card">
@@ -1807,22 +1884,29 @@ const App = () => {
                 </select>
               </div>
               <div className="currency-grid tabular-nums">
-                {[
-                  { label: state.adModel.enabled ? 'Gross Rev + Ads' : 'Gross Revenue', val: financials.totalInflow, cls: '', isNet: false },
-                  { label: 'Commission / Fees', val: financials.totalFees, cls: 'text-error', isNet: false },
-                  { label: 'Net Revenue (After Fees)', val: financials.netRevenue, cls: 'text-success', isNet: false },
-                  { label: 'Total Cost (Op + Fix)', val: financials.totalCost, cls: 'text-error', isNet: false },
-                  { label: 'Net Profit', val: financials.profit, cls: financials.profit >= 0 ? 'text-success' : 'text-error', isNet: true },
-                ].map((item) => (
+                {(state.mode === 'total' && financials.totalInflow === 0
+                  ? [
+                      { label: 'Free User Cost', val: financials.freeCost, cls: 'text-error', isNet: false },
+                      { label: 'Fixed Bills', val: financials.expenses, cls: 'text-error', isNet: false },
+                      { label: 'Total Burn / mo', val: financials.totalCost, cls: 'text-error', isNet: true },
+                    ]
+                  : [
+                      { label: state.adModel.enabled ? 'Gross Rev + Ads' : 'Gross Revenue', val: financials.totalInflow, cls: '', isNet: false },
+                      { label: 'Commission / Fees', val: financials.totalFees, cls: 'text-error', isNet: false },
+                      { label: 'Net Revenue (After Fees)', val: financials.netRevenue, cls: 'text-success', isNet: false },
+                      { label: 'Total Cost (Op + Fix)', val: financials.totalCost, cls: 'text-error', isNet: false },
+                      { label: 'Net Profit', val: financials.profit, cls: financials.profit >= 0 ? 'text-success' : 'text-error', isNet: true },
+                    ]
+                ).map((item) => (
                   <div
                     key={item.label}
-                    className={`converter-cell ${item.isNet ? `converter-cell-net ${financials.profit >= 0 ? 'pos' : 'neg'}` : ''}`}
+                    className={`converter-cell ${item.isNet ? `converter-cell-net ${state.mode === 'total' ? 'neg' : financials.profit >= 0 ? 'pos' : 'neg'}` : ''}`}
                   >
-                    <div className={`stat-label ${item.isNet ? (financials.profit >= 0 ? 'text-success' : 'text-error') : ''}`}>
+                    <div className={`stat-label ${item.isNet ? (state.mode === 'total' ? 'text-error' : financials.profit >= 0 ? 'text-success' : 'text-error') : ''}`}>
                       {item.label}
                     </div>
                     <div className={`converter-val ${item.cls}`}>
-                      {item.isNet && financials.profit > 0 ? '+' : ''}
+                      {item.isNet && state.mode !== 'total' && financials.profit > 0 ? '+' : ''}
                       {formatMoney(convertCurrency(item.val, currency.code, targetCurrency.code), targetCurrency.symbol, 2)}
                     </div>
                   </div>
@@ -1857,9 +1941,11 @@ const App = () => {
               <div className={`card ${financials.ltvCacRatio >= 3 ? 'card-accent-pos' : financials.ltvCacRatio >= 1 ? 'card-accent-warn' : 'card-accent-neg'}`}>
                 <span className="stat-label">LTV / CAC Ratio</span>
                 <div className={`sim-big-num tabular-nums ${financials.ltvCacRatio >= 3 ? 'text-success' : financials.ltvCacRatio >= 1 ? 'text-warning' : 'text-error'}`}>
-                  {financials.ltvCacRatio.toFixed(2)}x
+                  {financials.ltvCacRatio === Infinity ? 'Infinite' : `${financials.ltvCacRatio.toFixed(2)}x`}
                 </div>
-                <p className="field-hint">LTV: {formatMoney(financials.ltv, currency.symbol)} · CAC: {formatMoney(state.cac, currency.symbol)} · Healthy target: &gt; 3.0x</p>
+                <p className="field-hint">
+                  LTV: {financials.ltv === Infinity ? 'Infinite' : formatMoney(financials.ltv, currency.symbol)} · CAC: {formatMoney(state.cac, currency.symbol)} · Healthy target: &gt; 3.0x
+                </p>
               </div>
             </div>
 

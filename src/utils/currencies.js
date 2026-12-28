@@ -1,14 +1,14 @@
 export const CURRENCIES = [
-  { code: 'INR', symbol: '₹', label: 'Indian Rupees', defaultUnitCost: 2.5, defaultFlatFee: 0 },
-  { code: 'USD', symbol: '$', label: 'US Dollars', defaultUnitCost: 0.15, defaultFlatFee: 0.3 },
-  { code: 'EUR', symbol: '€', label: 'Euros', defaultUnitCost: 0.15, defaultFlatFee: 0.25 },
-  { code: 'GBP', symbol: '£', label: 'British Pounds', defaultUnitCost: 0.12, defaultFlatFee: 0.2 },
-  { code: 'AUD', symbol: 'A$', label: 'Australian Dollars', defaultUnitCost: 0.2, defaultFlatFee: 0.3 },
-  { code: 'CAD', symbol: 'C$', label: 'Canadian Dollars', defaultUnitCost: 0.2, defaultFlatFee: 0.3 },
-  { code: 'JPY', symbol: '¥', label: 'Japanese Yen', defaultUnitCost: 20, defaultFlatFee: 0 },
-  { code: 'CNY', symbol: '¥', label: 'Chinese Yuan', defaultUnitCost: 1, defaultFlatFee: 0 },
-  { code: 'SGD', symbol: 'S$', label: 'Singapore Dollars', defaultUnitCost: 0.2, defaultFlatFee: 0.5 },
-  { code: 'AED', symbol: 'د.إ', label: 'UAE Dirham', defaultUnitCost: 0.5, defaultFlatFee: 1 },
+  { code: 'INR', symbol: '₹', label: 'Indian Rupees', defaultUnitCost: 2.5, defaultFlatFee: 0, defaultCash: 50000 },
+  { code: 'USD', symbol: '$', label: 'US Dollars', defaultUnitCost: 0.15, defaultFlatFee: 0.3, defaultCash: 5000 },
+  { code: 'EUR', symbol: '€', label: 'Euros', defaultUnitCost: 0.15, defaultFlatFee: 0.25, defaultCash: 5000 },
+  { code: 'GBP', symbol: '£', label: 'British Pounds', defaultUnitCost: 0.12, defaultFlatFee: 0.2, defaultCash: 4000 },
+  { code: 'AUD', symbol: 'A$', label: 'Australian Dollars', defaultUnitCost: 0.2, defaultFlatFee: 0.3, defaultCash: 7500 },
+  { code: 'CAD', symbol: 'C$', label: 'Canadian Dollars', defaultUnitCost: 0.2, defaultFlatFee: 0.3, defaultCash: 6500 },
+  { code: 'JPY', symbol: '¥', label: 'Japanese Yen', defaultUnitCost: 20, defaultFlatFee: 0, defaultCash: 500000 },
+  { code: 'CNY', symbol: '¥', label: 'Chinese Yuan', defaultUnitCost: 1, defaultFlatFee: 0, defaultCash: 30000 },
+  { code: 'SGD', symbol: 'S$', label: 'Singapore Dollars', defaultUnitCost: 0.2, defaultFlatFee: 0.5, defaultCash: 6000 },
+  { code: 'AED', symbol: 'د.إ', label: 'UAE Dirham', defaultUnitCost: 0.5, defaultFlatFee: 1, defaultCash: 18000 },
 ];
 
 // Static reference exchange rates relative to 1 USD (not fetched from a live FX API).

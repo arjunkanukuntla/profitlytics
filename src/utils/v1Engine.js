@@ -299,9 +299,9 @@ export function calculateV1(state, overrides = {}) {
     };
   };
 
-  const ltv = churnRate > 0 ? weightedUnitMargin / (churnRate / 100) : 0;
-  const ltvRevenue = churnRate > 0 ? weightedPrice / (churnRate / 100) : 0;
-  const ltvCacRatio = cac > 0 ? ltv / cac : 0;
+  const ltv = churnRate > 0 ? weightedUnitMargin / (churnRate / 100) : weightedUnitMargin > 0 ? Infinity : 0;
+  const ltvRevenue = churnRate > 0 ? weightedPrice / (churnRate / 100) : weightedPrice > 0 ? Infinity : 0;
+  const ltvCacRatio = cac > 0 ? (ltv === Infinity ? Infinity : ltv / cac) : 0;
   const paybackPeriod = weightedUnitMargin > 0 && cac > 0 ? cac / weightedUnitMargin : Infinity;
 
   return {
