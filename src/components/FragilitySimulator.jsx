@@ -20,7 +20,7 @@ export const FragilitySimulator = ({ scenario, baseCalc, currencySymbol }) => {
       <div className="v2-panel-header">
         <div className="panel-heading-row">
           <ShieldAlert size={17} className="text-secondary" aria-hidden="true" />
-          <h3 className="v2-panel-title">Fragility Stress Test</h3>
+          <h3 className="v2-panel-title">What-If Stress Test</h3>
         </div>
         <button
           type="button"
@@ -112,7 +112,7 @@ export const FragilitySimulator = ({ scenario, baseCalc, currencySymbol }) => {
           />
         </div>
         <p className="field-hint">
-          Applies churn, conversion, and cost shocks simultaneously using deterministic math.
+          Shows what happens to profit if more users cancel, fewer buy, and costs jump all at once.
         </p>
       </div>
     </section>

@@ -84,7 +84,7 @@ export function buildWebAppSchema() {
       'Split-screen Scenario Workshop comparing baseline and hypothetical models',
       'Static multi-currency conversion across 10 currencies (' + SUPPORTED_CURRENCIES.map((c) => c.code).join(', ') + ') in both V1 and V2',
       'V2 Studio with per-tier unit costs, margin-adjusted LTV/CAC, payback, Quick Ratio, NRR, Magic Number, cash runway, fragility stress tests, and 12/24-month projections',
-      'Shareable URL state, CSV export, JSON backup/import, and localStorage persistence with no signup required',
+      'Shareable link, CSV export, JSON backup/import, and saved in your browser with no signup required',
     ],
   };
 }

@@ -220,7 +220,7 @@ export const GuideArticleView = ({ guide, onNavigate }) => {
           <div>
             <h2 className="seo-h3">Try these numbers with your own assumptions</h2>
             <p className="seo-prose-sm">
-              Profitlytics runs locally in your browser with no signup required. Replace the illustrative examples with your pricing, conversion rates, and costs.
+              Profitlytics runs right in your browser with no signup. Swap the example numbers for your own prices, users, and costs.
             </p>
           </div>
           <a

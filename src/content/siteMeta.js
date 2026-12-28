@@ -35,11 +35,11 @@ export const SUPPORTED_CURRENCIES = [
 ];
 
 export const FEE_PRESET_EXAMPLES = [
-  { name: 'Google Play Store', rate: '15%', note: 'Example preset for reduced service fee tier; actual fees depend on program eligibility, region, and revenue thresholds.' },
-  { name: 'Apple App Store', rate: '30%', note: 'Example standard commission preset; Small Business Program or region-specific terms may differ.' },
-  { name: 'Stripe', rate: '2.9%', note: 'Example card-processing percentage preset (excludes fixed per-transaction cents and international/FX surcharges).' },
-  { name: 'Razorpay', rate: '2%', note: 'Example standard domestic fee preset; payment method, taxes (such as GST), and enterprise plans vary.' },
-  { name: 'None / Custom', rate: '0% or custom', note: 'Enter any percentage assumption to model invoices, direct transfers, or blended fee rates.' },
+  { name: 'Google Play Store', rate: '15%', note: 'Example starting rate; Google charges different percentages depending on your revenue and country.' },
+  { name: 'Apple App Store', rate: '30%', note: 'Standard example rate; smaller developers may qualify for 15% under Apple rules.' },
+  { name: 'Stripe', rate: '2.9%', note: 'Example card fee (does not include fixed cents per charge or international card extras).' },
+  { name: 'Razorpay', rate: '2%', note: 'Example Indian domestic fee; taxes like GST and special plans can change this.' },
+  { name: 'None / Custom', rate: '0% or custom', note: 'Type whatever exact percentage you pay, including bank transfers or mixed fees.' },
 ];
 
 export const NAV_ITEMS = [
@@ -55,53 +55,53 @@ export const CALCULATOR_LINKS = [
   {
     href: '/saas-profitability-calculator',
     title: 'SaaS Profitability Calculator',
-    summary: 'Model multi-tier subscription revenue, platform fees, operational burn, and net margin.',
+    summary: 'See if your app makes or loses money after fees, free users, and monthly bills.',
   },
   {
     href: '/unit-economics-calculator',
     title: 'Unit Economics Calculator',
-    summary: 'Calculate ARPU, contribution margin, gross margin, LTV, CAC, payback, Quick Ratio, and NRR.',
+    summary: 'Check what each customer brings in vs costs you (LTV, CAC, payback, retention).',
   },
   {
     href: '/break-even-calculator',
     title: 'Break-Even Conversion Calculator',
-    summary: 'Find the audience conversion percentage required to cover fixed and variable costs.',
+    summary: 'Find what % of your users need to pay so you stop losing money.',
   },
   {
     href: '/saas-pricing-calculator',
     title: 'SaaS Pricing & Scenario Calculator',
-    summary: 'Compare baseline pricing against hypothetical shifts in price, conversion, scale, and unit costs.',
+    summary: 'Test higher prices, discounts, growth, and cost changes side by side.',
   },
   {
     href: '/free-user-cost-calculator',
     title: 'Free User Cost Calculator',
-    summary: 'Compare Independent vs Included cost models to see how free-tier usage affects profit.',
+    summary: 'See how much free accounts really cost you with Separate vs Base + Paid modes.',
   },
 ];
 
 export const HOME_FAQS = [
   {
     q: 'What is the difference between Profitlytics V1 and V2 Studio?',
-    a: 'Profitlytics V1 started as a single-tier revenue-versus-cost calculator and now handles multi-tier subscription plans, 10 currencies with static conversion rates, Independent vs Included free-user cost models, break-even conversion %, and split-screen scenario comparison. V2 Studio (opened via the V2 Studio button or #v2) adds saved scenarios, industry presets, MRR/ARR waterfalls, LTV/CAC, Quick Ratio, NRR, cash runway estimation, and fragility stress tests.',
+    a: 'V1 is the fast everyday calculator: add your prices, free-user cost, fees, and monthly bills to see profit, break-even %, and quick what-if sliders across 10 currencies. V2 Studio (click V2 Studio at the top) adds saved scenarios, starter templates, 12- and 24-month projections, how long your cash lasts, and worst-case stress tests.',
   },
   {
-    q: 'How do the Independent and Included user cost models differ?',
-    a: 'In the Independent model, paid users leave the free pool, so baseline free usage is charged only to unassigned free users while paid users incur their tier usage. In the Included model, every person in the total audience incurs baseline free usage first, and paid tiers add their tier-specific usage on top. That distinction matters when free trials, onboarding, or baseline infrastructure apply to everyone.',
+    q: 'How do Separate (Independent) and Base + Paid (Included) work?',
+    a: 'In Separate mode, only free users use the free quota; once someone pays, you only count their paid plan usage. In Base + Paid mode, everyone uses the free quota first (even people who upgrade later), and paid plans add extra usage on top. Pick Base + Paid if every new signup costs you money right away.',
   },
   {
     q: 'Are currency conversions live or fetched from an API?',
-    a: 'No. The V1 quick currency converter supports 10 currencies (INR, USD, EUR, GBP, AUD, CAD, JPY, CNY, SGD, and AED) using static reference rates built into the client bundle. It does not call a live foreign-exchange API, so verify exact conversion figures separately for accounting or billing.',
+    a: 'No. The quick converter supports 10 currencies (INR, USD, EUR, GBP, AUD, CAD, JPY, CNY, SGD, and AED) using built-in sample rates. It does not pull live exchange rates, so double-check exact numbers before billing anyone.',
   },
   {
-    q: 'Are the Stripe, Razorpay, Google Play, and App Store fee rates guarantees?',
-    a: 'No. The built-in presets (15%, 30%, 2.9%, 2%, and 0%) are configurable example assumptions so you can model deductions quickly. Actual fees depend on geography, taxes, payment method, program eligibility, and provider agreements. Use the Custom option to enter your exact effective rate.',
+    q: 'Are the Stripe, Razorpay, Google Play, and App Store fee rates exact?',
+    a: 'No. The built-in presets (15%, 30%, 2.9%, 2%, and 0%) are rough example rates so you can test ideas quickly. Actual fees depend on your country, taxes, and payment plan. Use Custom to enter your exact fee.',
   },
   {
-    q: 'Do I need an account or backend to use Profitlytics?',
-    a: 'No. Core calculations run directly in your browser without registration, login, external financial account connections, or a backend database. Your calculator inputs persist locally in browser storage (localStorage) on your device. Basic anonymous page usage measurement is enabled via Vercel Analytics.',
+    q: 'Do I need an account to use Profitlytics?',
+    a: 'No. Everything calculates right in your browser and saves on your device. There is no login, no bank connection, and no database. We only collect basic anonymous page-view stats via Vercel Analytics.',
   },
   {
-    q: 'Does the Scenario Workshop use AI forecasting?',
-    a: 'No. Scenario Workshop and V2 Fragility Stress Tests apply deterministic math to the slider values you choose, such as price shifts, conversion changes, audience growth, unit cost reductions, and infrastructure scaling penalties. They are planning projections based on your assumptions, not guaranteed forecasts or financial advice.',
+    q: 'Does Profitlytics use AI to predict my revenue?',
+    a: 'No. Every chart and what-if slider uses straightforward math on the numbers you enter. Nothing is guessed by AI, and results are planning estimates, not guaranteed outcomes or financial advice.',
   },
 ];

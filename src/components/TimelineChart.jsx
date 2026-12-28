@@ -97,7 +97,7 @@ export const TimelineChart = ({ scenario, currencyCode, currencySymbol }) => {
         <div>
           <h3 className="v2-panel-title">{months}-Month Compounding Projection</h3>
           <p className="v2-panel-sub">
-            Deterministic projection using {scenario.metrics.monthlyGrowthRate}% monthly audience growth.{' '}
+            Simple month-by-month estimate assuming {scenario.metrics.monthlyGrowthRate}% more users each month (not a guarantee).{' '}
             {projection.breakEvenMonth
               ? `Profitable from Month ${projection.breakEvenMonth}.`
               : `Does not reach profitability within ${months} months.`}

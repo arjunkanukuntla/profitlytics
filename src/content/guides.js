@@ -42,7 +42,7 @@ export const GUIDES = [
       {
         heading: 'Worked hypothetical example (10,000-user SaaS)',
         paragraphs: [
-          'Assume an illustrative 3-tier product in USD with a 10,000-user pool, $0.15 cost per resource unit, 2 baseline free units per user (Included model), $1,200 marketing spend, $800 fixed servers and tools, and an example 2.9% payment fee preset.',
+          'Assume a simple example in USD: 10,000 total users, $0.15 cost per unit, 2 free units per user (Base + Paid / Included mode), $1,200 marketing spend, $800 for servers and tools, and a 2.9% payment fee.',
         ],
         table: {
           headers: ['Step', 'Formula inputs', 'Amount'],
@@ -185,14 +185,14 @@ export const GUIDES = [
       {
         heading: 'Free users vs paid users: choosing the right cost model',
         paragraphs: [
-          'Profitlytics distinguishes two scenarios explicitly. Under the Independent model, upgrading a user removes them from the free pool, so only unassigned users incur free usage costs. Under the Included model, every person in the audience triggers baseline free usage first, and paid plans add tier-specific usage on top.',
+          'Profitlytics gives you two simple choices. In Separate (Independent) mode, once someone pays, they leave the free pool and you only count their paid plan usage. In Base + Paid (Included) mode, everyone uses the free quota first (even people who pay later), and paid plans add extra usage on top.',
           'When conversion is low (0.6%), the two models differ by only ₹15 in the example above. When conversion rises to 10% or 20% with generous free allowances, the gap becomes substantial: on 1,000 users with 100 paid users, 4 free units, and $0.50 per unit, Included adds $200/mo in baseline cost that Independent hides.',
         ],
       },
       {
         heading: 'Assumptions and limitations',
         paragraphs: [
-          'Average per-user usage hides power users. If 5% of free accounts trigger 80% of compute or API costs, plug a conservative average into Free Usage or stress-test higher unit costs in V2 Fragility Simulator. All numbers above are illustrative hypotheticals, not industry benchmarks.',
+          'Average usage per user can hide heavy users. If a few free users eat most of your server or API bill, enter a higher average in Free Usage or test a cost jump in V2 What-If Stress Test. All numbers above are simple examples, not industry guarantees.',
         ],
       },
     ],
@@ -309,7 +309,7 @@ export const GUIDES = [
       {
         heading: 'Using Custom fee rates for realistic modeling',
         paragraphs: [
-          'Payment gateways often add fixed per-charge fees (for example, on low-ticket plans under $10, a flat fee represents a noticeable extra percentage). Compute your effective blended fee across refunds, international cards, and taxes, then enter it under the Custom option in Profitlytics.',
+          'Payment apps often charge a small flat fee per payment too (for example, on cheap plans under $10, a flat fee eats a bigger slice). Add up your real average fee across refunds, foreign cards, and taxes, and type it under Custom in Profitlytics.',
         ],
       },
     ],
@@ -444,9 +444,9 @@ export const GUIDES = [
     title: 'How to Run Pricing and Cost Scenarios Before Launching',
     seoTitle: 'Pre-Launch SaaS Pricing & Cost Scenario Testing Guide | Profitlytics',
     description:
-      'Use deterministic sensitivity sliders and stress tests before launch to check price increases, conversion drops, cost inflation, churn spikes, and cash runway.',
+      'Use simple what-if sliders and stress tests before launch to check price hikes, fewer buyers, cost jumps, cancellations, and how long your cash lasts.',
     excerpt:
-      'Single-point spreadsheets break on day one. Test downside and upside assumptions side by side using deterministic scenario modeling.',
+      'Single-number spreadsheets break on day one. Test best-case and worst-case scenarios side by side with simple what-if math.',
     ctaHref: '/saas-pricing-calculator',
     ctaLabel: 'Open Scenario Workshop',
     relatedSlugs: ['model-multiple-saas-pricing-tiers', 'why-user-growth-does-not-mean-profit', 'saas-unit-economics-explained'],
@@ -458,7 +458,7 @@ export const GUIDES = [
         ],
       },
       {
-        heading: 'Four deterministic scenarios worth testing pre-launch',
+        heading: 'Four what-if scenarios worth testing before you launch',
         paragraphs: [
           'These checks use arithmetic only, with no predictive AI assumptions, so you can verify exactly why each outcome moves.',
         ],
@@ -468,14 +468,14 @@ export const GUIDES = [
             ['Price hike vs conversion dip', 'V1 Scenario Workshop', 'If you raise prices 20% and lose 10% of conversions, does net profit still rise?'],
             ['Free-tier overhang at scale', 'V1 Scenario Workshop (+400% growth)', 'Does scaling to 5x audience lift margin or trigger a Free Tier Burn warning?'],
             ['Infra scaling + volume discount', 'V1 Cost Reduction + Infra Penalty', 'Do lower per-unit vendor rates outweigh rising fixed server overhead?'],
-            ['Churn shock & cost inflation', 'V2 Fragility Stress Test', 'How much monthly profit disappears if churn rises +5% or unit costs jump +30%?'],
+            ['Churn shock & cost inflation', 'V2 What-If Stress Test', 'How much monthly profit disappears if cancellations rise +5% or user costs jump +30%?'],
           ],
         },
       },
       {
         heading: 'Adding runway sensitivity in V2 Studio',
         paragraphs: [
-          'If your product operates at a loss during early growth, Profitlytics V2 divides Cash in Bank by your negative monthly net profit to estimate runway in months. Pairing that figure with the Fragility Stress Test shows whether a moderate cost spike or churn bump cuts runway below six months.',
+          'If your app loses money early on, Profitlytics V2 divides Cash in Bank by your monthly loss to estimate how many months of cash you have left. Pair that with the What-If Stress Test to see if higher costs or more cancellations cut that time under six months.',
         ],
       },
       {

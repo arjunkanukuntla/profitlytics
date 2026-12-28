@@ -213,7 +213,7 @@ export const Sidebar = ({
 
         {showPresetMenu && (
           <div className="preset-dropdown" role="menu">
-            <div className="stat-label">Industry Archetypes (starting assumptions)</div>
+            <div className="stat-label">Starter Templates (edit to match yours)</div>
             {presets.map((p) => (
               <button
                 key={p.key}
@@ -456,8 +456,8 @@ export const Sidebar = ({
           </div>
           <p className="field-hint">
             {c.costModel === 'included'
-              ? 'Every paid user starts as a free user. Base usage is counted for the entire audience, with paid tier usage added on top.'
-              : 'Paid users leave the free pool. Only non-paying users incur baseline free usage; costs are separate.'}
+              ? 'Everyone uses the free quota first (even people who later pay). Paid plan usage gets added on top.'
+              : 'Only free users use the free quota. Once someone pays, you only count their paid plan usage.'}
           </p>
         </div>
         <div className="input-grid-2">

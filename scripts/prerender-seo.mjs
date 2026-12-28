@@ -65,8 +65,8 @@ function renderFooter() {
   <div class="site-footer-inner">
     <div class="site-footer-brand">
       <div class="site-footer-lockup"><img src="/profitlytics-logo.svg" alt="" width="24" height="24" style="display:block;flex-shrink:0;" /><div class="site-footer-title">${esc(BRAND_LOCKUP)}</div></div>
-      <p class="site-footer-copy">Local-first SaaS profitability and unit economics modeling directly in your browser. Built by <a href="${esc(SYNLIV_URL)}" rel="noopener noreferrer">Synliv</a>, an independent product studio in Warangal, Telangana, India.</p>
-      <p class="site-footer-note">Calculations are mathematical planning projections based on user inputs, not financial, tax, or investment advice. Web usage analytics via Vercel Analytics.</p>
+      <p class="site-footer-copy">A free browser calculator to check if your app makes or loses money. Built by <a href="${esc(SYNLIV_URL)}" rel="noopener noreferrer">Synliv</a>, an independent product studio in Warangal, Telangana, India.</p>
+      <p class="site-footer-note">Results are simple estimates based on the numbers you enter, not financial, tax, or investment advice. Basic anonymous page-view stats via Vercel Analytics.</p>
     </div>
     <div class="site-footer-col">
       <div class="site-footer-heading">Calculators</div>
@@ -142,16 +142,16 @@ ${renderHeader('/')}
       </div>
     </header>
     <div class="seo-lead-block">
-      <h2 class="seo-h2">Local-first SaaS profitability and unit economics modeling</h2>
-      <p class="seo-prose">Profitlytics is a browser-based financial modeling tool built by Synliv for SaaS founders, indie hackers, and independent product builders. Model subscription tiers, free-to-paid conversion rates, variable resource consumption, platform commissions, fixed monthly expenses, and break-even conversion percentage without maintaining complex spreadsheets.</p>
-      <p class="seo-prose">V1 supports multi-tier pricing, Independent vs Included free-user cost models, static conversion across 10 currencies (${SUPPORTED_CURRENCIES.map((c) => c.code).join(', ')}), and split-screen scenario comparison. V2 Studio adds saved multi-scenario matrices, MRR/ARR waterfalls, LTV/CAC, payback period, Quick Ratio, NRR, cash runway estimation, and fragility stress tests.</p>
+      <h2 class="seo-h2">Check if your app actually makes money (without messy spreadsheets)</h2>
+      <p class="seo-prose">Profitlytics is a free browser calculator built by Synliv for solo founders, indie hackers, and first-time builders. Enter your prices, how many users pay, what each user costs you to run, app store or payment fees, and your monthly bills. You instantly see whether you make money, lose money, and how many paying users you need to break even.</p>
+      <p class="seo-prose">V1 handles multiple pricing plans, two ways to count free users (Separate vs Base + Paid), 10 currencies (${SUPPORTED_CURRENCIES.map((c) => c.code).join(', ')}), and side-by-side what-if sliders. V2 Studio adds saved scenarios, starter templates, 12/24-month projections, how long your cash lasts, and worst-case stress tests.</p>
     </div>
     <figure class="seo-preview-figure">
       <img src="/profitlytics-app-preview.webp" alt="Profitlytics interactive SaaS profitability calculator showing sidebar inputs, net margin cards, and financial breakdown chart" width="1200" height="675" class="seo-preview-img" />
-      <figcaption class="seo-figcaption">Profitlytics V1 workspace modeling subscription tiers, user cost assumptions, platform fees, and break-even conversion in the browser.</figcaption>
+      <figcaption class="seo-figcaption">Profitlytics V1 showing pricing inputs, profit and loss cards, and the monthly breakdown chart right in your browser.</figcaption>
     </figure>
     <div class="seo-block">
-      <h2 class="seo-h2">Configurable platform fee example presets</h2>
+      <h2 class="seo-h2">Common app store &amp; payment fees (examples)</h2>
       <div class="seo-table-wrap"><table class="seo-table"><thead><tr><th>Preset label</th><th>Example rate</th><th>Scope note</th></tr></thead><tbody>${feeRows}</tbody></table></div>
     </div>
     <div class="seo-block">

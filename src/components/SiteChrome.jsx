@@ -133,15 +133,15 @@ export const SiteFooter = ({ onNavigate }) => {
             <div className="site-footer-title">{BRAND_LOCKUP}</div>
           </div>
           <p className="site-footer-copy">
-            Local-first SaaS profitability and unit economics modeling directly in your browser.
-            No login or backend database required for core calculations. Built by{' '}
+            A free browser calculator to check if your app makes or loses money.
+            No login or backend database required. Built by{' '}
             <a href={SYNLIV_URL} rel="noopener noreferrer">
               Synliv
             </a>
             , an independent product studio in Warangal, Telangana, India.
           </p>
           <p className="site-footer-note">
-            Calculations are mathematical planning projections based on user inputs, not financial, tax, or investment advice. Web usage analytics via Vercel Analytics.
+            Results are simple estimates based on the numbers you enter, not financial, tax, or investment advice. Basic anonymous page-view stats via Vercel Analytics.
           </p>
         </div>
 

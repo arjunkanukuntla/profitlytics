@@ -96,8 +96,8 @@ export const LANDING_PAGES = [
       {
         heading: 'Exact unit economics formulas used in Profitlytics V2',
         paragraphs: [
-          'Every metric displayed inside V2 Studio is calculated deterministically inside src/utils/calculations.js in the browser. Knowing the exact formula helps you spot assumptions that inflate or understate business health.',
-          'Note one important distinction between V1 and V2 LTV: V1 computes LTV from per-user margin after commission and variable usage divided by monthly churn. V2 computes LTV as ARPU (average ticket size) divided by monthly churn rate. Keep that definition in mind when comparing V1 and V2 views.',
+          'Every number in V2 Studio is calculated directly in your browser with straightforward math (no AI guessing). Knowing the exact formula helps you spot any input that makes profit look better or worse than reality.',
+          'Note on LTV: both V1 and V2 now calculate profit-adjusted LTV (what you actually keep after fees and user costs, divided by monthly churn) and show revenue LTV alongside it so you do not overestimate what a customer is worth.',
         ],
         formulas: [
           'ARPU = MRR / Paid Users',
@@ -133,9 +133,9 @@ export const LANDING_PAGES = [
         note: 'Illustrative numbers only. Industry benchmarks vary by segment and stage; Profitlytics scores these against configurable planning targets rather than guaranteed investor standards.',
       },
       {
-        heading: 'Built-in industry archetype presets',
+        heading: 'Built-in starter templates',
         paragraphs: [
-          'Inside V2 Studio, you can load four starting templates to compare how different business models behave: B2B SaaS Model, Consumer Freemium, AI & Compute Heavy, and Bootstrapped / Lean SaaS. Treat every preset as a starting hypothesis you replace with your own numbers.',
+          'Inside V2 Studio, you can load four starter templates to see how different apps behave: B2B SaaS Model, Consumer Freemium + Ads, AI & Compute Heavy, and Bootstrapped / Lean SaaS. Swap the numbers with your own.',
         ],
       },
     ],
@@ -208,8 +208,8 @@ export const LANDING_PAGES = [
     ],
     faqs: [
       {
-        q: 'Why does the Included model show a higher break-even user count than Independent?',
-        a: 'In the Included model, every paid user still carries their baseline free usage cost, so converting a free user does not remove that baseline expense. In the Independent model, converting a user removes them from the free pool, increasing net contribution per upgrade.',
+        q: 'In Break-Even, why is Base + Paid (Included) harder than Separate (Independent)?',
+        a: 'In Base + Paid mode, even people who pay still use the free quota, so upgrading a user does not remove that cost. In Separate mode, upgrading removes them from the free pool, so each paid user brings you closer to break-even faster.',
       },
       {
         q: 'Does Profitlytics support multi-tier break-even calculations?',
@@ -239,7 +239,7 @@ export const LANDING_PAGES = [
       {
         heading: 'What you can test in the Scenario Workshop',
         paragraphs: [
-          'Toggle Scenario Workshop in the Profitlytics V1 sidebar to open a split-screen baseline versus simulated view. Sliders apply deterministic mathematical adjustments to your current model without changing your saved baseline.',
+          'Toggle Scenario Workshop in the Profitlytics V1 sidebar to compare your current plan side by side against "what if" changes. The sliders run simple math on your numbers without changing your saved plan.',
           'All projections are mathematical outputs from your assumptions. Profitlytics does not use predictive AI or guarantee future conversion behavior.',
         ],
         table: {
@@ -308,12 +308,12 @@ export const LANDING_PAGES = [
           'Profitlytics V1 includes a User Cost Model toggle directly in the sidebar. Picking the wrong model can quietly understate infrastructure bills when conversion rates rise or when free onboarding consumes heavy resources.',
         ],
         table: {
-          headers: ['Aspect', 'Independent model', 'Included model'],
+          headers: ['Aspect', 'Separate (Independent)', 'Base + Paid (Included)'],
           rows: [
-            ['Users charged free baseline', 'Total Users - Paid Users', 'All Total Users (entire audience)'],
-            ['Formula', '(Total - Paid) x Free Units x Unit Cost + SUM(Paid x Tier Units x Unit Cost)', 'Total x Free Units x Unit Cost + SUM(Paid x Tier Units x Unit Cost)'],
-            ['Best fit', 'Paid plans replace free quota completely (separate metering)', 'Every paid user also receives free baseline onboarding, trial usage, or always-on quota'],
-            ['Break-even effect', 'Lower break-even threshold (upgrade removes free cost)', 'Higher break-even threshold (baseline cost stays on every user)'],
+            ['Who uses the free quota?', 'Only non-paying users (Total - Paid)', 'Everyone (all Total Users)'],
+            ['Formula', '(Total - Paid) x Free Units x Unit Cost + Paid Usage', 'Total x Free Units x Unit Cost + Paid Usage'],
+            ['Best fit', 'Paid plans replace the free quota completely', 'Every new signup uses free quota first, then paid plans add extra usage'],
+            ['Effect on break-even', 'Easier to break even (upgrading drops the free cost)', 'Harder to break even (base free cost stays on everyone)'],
           ],
         },
       },
@@ -346,11 +346,11 @@ export const LANDING_PAGES = [
     faqs: [
       {
         q: 'Which mode should I pick if I am unsure?',
-        a: 'Start with Included if your paid plans sit on top of a free tier allowance or if every signup triggers onboarding compute/API calls. It is the more conservative assumption for budgeting.',
+        a: 'Pick Base + Paid (Included) if every signup costs you money right away (like free onboarding credits or an API call on signup). It is the safer, more cautious estimate.',
       },
       {
-        q: 'Does Profitlytics V2 Studio use Independent or Included?',
-        a: 'V2 Studio applies Free User Cost to (Total Users - Paid Users) and Paid User Cost to Paid Users directly, matching the Independent model structure while adding separate infrastructure, support, R&D, and marketing budgets.',
+        q: 'Does Profitlytics V2 Studio support both Separate and Base + Paid?',
+        a: 'Yes. V2 Studio includes the same User Cost Model switch (Separate or Base + Paid) inside the Costs & Free Model section, plus optional budgets for servers, support, R&D, and marketing.',
       },
     ],
   },
@@ -377,13 +377,13 @@ export const LANDING_PAGES = [
         heading: 'Why Profitlytics exists',
         paragraphs: [
           'Profitlytics started from a practical problem encountered while building products at Synliv: signups and gross revenue do not show whether a product is financially sustainable. Pricing tiers, free-to-paid conversion, per-user resource consumption, payment commissions, and fixed monthly overhead all interact.',
-          'Version 1 began as a simple revenue-versus-operational-cost calculator for single-tier indie projects. Version 2 grew into a multi-tier client-side financial modeling app with Independent and Included cost models, break-even conversion rates, split-screen scenario comparison, saved multi-scenario matrices, cash runway estimation, and fragility stress tests.',
+          'Version 1 started as a quick revenue-minus-cost check for simple side projects. Today it supports multiple pricing plans, two plain ways to count free users (Separate vs Base + Paid), break-even conversion %, side-by-side what-if sliders, saved scenarios in V2 Studio, cash runway, and stress tests.',
         ],
       },
       {
         heading: 'Local-first architecture and honest privacy note',
         paragraphs: [
-          'Core calculations happen entirely inside your browser using JavaScript, with your entered models saved to browser localStorage so you can return without losing inputs. Profitlytics does not require a login, user account, backend database, external financial account connection, or AI API for modeling.',
+          'Core math runs right inside your browser, and your numbers stay saved on your own device (localStorage). You do not need a login, account, bank connection, database, or AI API.',
           'Web usage measurement is enabled via Vercel Analytics (@vercel/analytics) to understand aggregate page traffic. Because analytics is present, Profitlytics does not claim zero data collection or zero tracking. No claim of bank-grade security, end-to-end encryption, or compliance certifications is made.',
         ],
       },

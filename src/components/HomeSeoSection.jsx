@@ -27,15 +27,15 @@ export const HomeSeoSection = ({ onNavigate, onOpenV2 }) => {
       <div className="seo-container">
         <div className="seo-lead-block">
           <h2 id="about-profitlytics-heading" className="seo-h2">
-            Local-first SaaS profitability and unit economics modeling
+            Check if your app actually makes money (without messy spreadsheets)
           </h2>
           <p className="seo-prose">
-            Profitlytics is a browser-based financial modeling tool built by{' '}
-            <a href={SYNLIV_URL} rel="noopener noreferrer">Synliv</a> for SaaS founders, indie hackers, and independent product builders. Instead of maintaining fragile spreadsheets, you can model subscription tiers, free-to-paid conversion rates, variable resource consumption, platform commissions, fixed monthly expenses, and break-even conversion percentage directly in the interactive calculator above.
+            Profitlytics is a free browser calculator built by{' '}
+            <a href={SYNLIV_URL} rel="noopener noreferrer">Synliv</a> for solo founders, indie hackers, and first-time builders. Enter your prices, how many users pay, what each user costs you to run, app store or payment fees, and your monthly bills. You instantly see whether you make money, lose money, and how many paying users you need to break even.
           </p>
           <p className="seo-prose">
-            Revenue and user growth alone do not show whether a product is financially sustainable. Profitlytics started as a single-tier revenue-versus-cost calculator (V1) to solve that problem while building products at Synliv. Today, the main workspace supports multi-tier pricing, Independent vs Included free-user cost models, static conversion across 10 currencies, and split-screen scenario comparison. Opening{' '}
-            <a href="/#v2" onClick={(e) => handleLink(e, '/#v2')}>V2 Studio</a> adds saved multi-scenario matrices, industry archetype templates, MRR/ARR waterfalls, LTV/CAC, payback period, Quick Ratio, NRR, cash runway estimation, and fragility stress tests.
+            Getting lots of signups feels great, but signups alone do not pay server or API bills. Profitlytics started as a quick revenue-minus-cost check while building apps at Synliv. Today, V1 handles multiple pricing plans, two ways to count free users, 10 currencies, and side-by-side &quot;what if&quot; sliders. Opening{' '}
+            <a href="/#v2" onClick={(e) => handleLink(e, '/#v2')}>V2 Studio</a> adds saved scenarios, starter templates, 12/24-month projections, how long your cash lasts, and worst-case stress tests.
           </p>
         </div>
 
@@ -49,22 +49,22 @@ export const HomeSeoSection = ({ onNavigate, onOpenV2 }) => {
             className="seo-preview-img"
           />
           <figcaption className="seo-figcaption">
-            Profitlytics V1 workspace modeling subscription tiers, user cost assumptions, platform fees, and break-even conversion in the browser.
+            Profitlytics V1 showing pricing inputs, profit and loss cards, and the monthly breakdown chart right in your browser.
           </figcaption>
         </figure>
 
         <div className="seo-split-grid">
           <div className="seo-panel">
-            <h2 className="seo-h3">Independent vs Included user cost models</h2>
+            <h2 className="seo-h3">Two ways to count free users</h2>
             <p className="seo-prose-sm">
-              Free accounts consume API calls, storage, and compute before anyone upgrades. Profitlytics lets you switch between two explicit cost models:
+              Free users still cost money for API calls, storage, and servers. Switch between two simple modes depending on how your app works:
             </p>
             <ul className="seo-list">
               <li>
-                <strong>Separate (Independent):</strong> Paid users leave the free pool. Only unassigned free users pay baseline free usage, while paid tiers incur their tier-specific units.
+                <strong>Separate (Independent):</strong> Only free users use the free quota. Once someone pays, you only count their paid plan usage.
               </li>
               <li>
-                <strong>Base + Paid (Included):</strong> The entire audience pool incurs baseline free usage first, and paid tiers add tier-specific usage on top. Useful when every signup triggers onboarding compute or carries an always-on free quota.
+                <strong>Base + Paid (Included):</strong> Everyone gets the free quota first (even people who pay later), and paid plans add extra usage on top. Use this if every new signup costs you money right away.
               </li>
             </ul>
             <a
@@ -72,29 +72,29 @@ export const HomeSeoSection = ({ onNavigate, onOpenV2 }) => {
               onClick={(e) => handleLink(e, '/free-user-cost-calculator')}
               className="seo-inline-link"
             >
-              Compare Independent vs Included formulas and examples
+              See side-by-side examples for free user costs
             </a>
           </div>
 
           <div className="seo-panel">
-            <h2 className="seo-h3">Ten currencies with static reference rates</h2>
+            <h2 className="seo-h3">10 currencies (quick sample rates)</h2>
             <p className="seo-prose-sm">
-              Switch your workspace currency in V1 across 10 currencies: {SUPPORTED_CURRENCIES.map((c) => `${c.code} (${c.symbol})`).join(', ')}. The quick converter compares figures using static reference rates stored inside the browser bundle. It does not call a live foreign-exchange API.
+              Pick from 10 currencies in V1: {SUPPORTED_CURRENCIES.map((c) => `${c.code} (${c.symbol})`).join(', ')}. The converter uses built-in sample rates, not live exchange rates, so double-check exact amounts before sending an invoice.
             </p>
-            <h3 className="seo-h4">Client-side architecture</h3>
+            <h3 className="seo-h4">Runs right in your browser</h3>
             <p className="seo-prose-sm">
-              Core math runs inside your browser with localStorage persistence. No signup, account, backend database, external bank connection, or AI API is required. Basic anonymous web usage measurement is active via Vercel Analytics.
+              Your numbers stay saved on your own device. No signup, no login, no bank connection, and no AI guesswork. We only track basic anonymous page views using Vercel Analytics.
             </p>
             <a href="/about" onClick={(e) => handleLink(e, '/about')} className="seo-inline-link">
-              Read architecture and methodology details
+              How it works &amp; privacy details
             </a>
           </div>
         </div>
 
         <div className="seo-block">
-          <h2 className="seo-h2">Configurable platform fee example presets</h2>
+          <h2 className="seo-h2">Common app store &amp; payment fees (examples)</h2>
           <p className="seo-prose">
-            Built-in commission options provide quick starting assumptions for common billing channels. Actual rates vary by country, tax rules, payment method, program eligibility, and provider agreements, so use the Custom option for your exact blended fee.
+            Pick a common fee below to get started fast. Real charges depend on your country, taxes, and account plan, so choose Custom anytime to type your exact fee.
           </p>
           <div className="seo-table-wrap">
             <table className="seo-table">

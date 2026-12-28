@@ -519,21 +519,21 @@ const App = () => {
       simInsights.push({
         type: 'risk',
         label: 'Scaling Risk',
-        text: 'Growing the audience widens your monthly loss under these assumptions. Fix contribution margin or free-tier burn before scaling.',
+        text: 'Getting more users makes your monthly loss bigger right now. Lower per-user costs or raise prices before growing.',
       });
     }
     if (calc.totalConversionPct < 2 && state.mode === 'paid') {
       simInsights.push({
         type: 'opt',
         label: 'Conversion Lever',
-        text: 'Total conversion is below 2%. Small lifts in free-to-paid conversion generally move net profit faster than top-of-funnel volume.',
+        text: 'Under 2% of users are paying. Convincing a few more free users to upgrade usually boosts profit faster than chasing more signups.',
       });
     }
     if (calc.profit > financials.profit && simPriceChange > 0) {
       simInsights.push({
         type: 'opportunity',
         label: 'Pricing Margin',
-        text: 'This price increase improves net profit even with the conversion shift entered above.',
+        text: 'This price increase brings in more profit even with the conversion drop you set.',
       });
     }
 
@@ -569,8 +569,8 @@ const App = () => {
     if (thinPlans.length > 0) {
       tips.push({
         priority: 'Medium',
-        title: `Thin unit margin (<25%): ${thinPlans.map((p) => p.name).join(', ')}`,
-        text: 'After tax, fees, and per-tier usage costs, these plans keep less than 25% contribution margin per customer.',
+        title: `Very little profit left (<25%): ${thinPlans.map((p) => p.name).join(', ')}`,
+        text: 'After taxes, fees, and what it costs to serve each user, these plans keep less than 25% of the price as profit.',
       });
     }
 
@@ -795,8 +795,8 @@ const App = () => {
               </div>
               <p className="field-hint">
                 {state.isBaselineCostsForAll
-                  ? 'Every paid user starts as a free user. Base usage is counted for the entire audience, with paid tier usage added on top.'
-                  : 'Paid users leave the free pool. Only non-paying users incur baseline free usage; costs are separate.'}
+                  ? 'Everyone uses the free quota first (even people who later pay). Paid plan usage gets added on top.'
+                  : 'Only free users use the free quota. Once someone pays, you only count their paid plan usage.'}
               </p>
             </div>
           )}
@@ -1592,10 +1592,10 @@ const App = () => {
                   </div>
                   <p className="goal-text tabular-nums">
                     {financials.breakEven.unreachable
-                      ? 'Unreachable under current pricing and unit costs (contribution margin per converted user is zero or negative).'
+                      ? 'Cannot break even yet: fees and per-user costs eat up the whole price. Raise your price or lower costs first.'
                       : financials.breakEven.alreadyMet
-                        ? 'Your non-subscription revenue already covers fixed and baseline costs.'
-                        : `You need ${financials.breakEven.users.toLocaleString()} paid users (${financials.breakEven.conversion.toFixed(2)}% of ${state.totalUsers.toLocaleString()}) to hit ${currency.symbol}0 net profit.`}
+                        ? 'Your ad or sponsor income already covers all your costs.'
+                        : `You need ${financials.breakEven.users.toLocaleString()} paid users (${financials.breakEven.conversion.toFixed(2)}% of ${state.totalUsers.toLocaleString()}) to stop losing money.`}
                   </p>
                 </div>
                 {financials.targetGoal && (
@@ -1779,7 +1779,7 @@ const App = () => {
                     <span className="status-tag pos">Profitable</span>
                   </div>
                   <p className="rec-body" style={{ marginTop: '0.45rem' }}>
-                    Your current configuration generates a positive monthly net profit with at least 25% unit margin across every paid tier.
+                    Your plan is making money every month and keeps at least 25% profit on every paid tier after fees and user costs.
                   </p>
                 </div>
               )
@@ -1829,7 +1829,7 @@ const App = () => {
                 ))}
               </div>
               <p className="field-hint converter-note">
-                Converted from {currency.code} to {targetCurrency.code} using static reference rates (no live FX API).
+                Converted from {currency.code} to {targetCurrency.code} using built-in sample rates (not live exchange rates).
               </p>
             </div>
           </>
@@ -1892,7 +1892,7 @@ const App = () => {
                 <h2 className="stat-label">Scenario Observations</h2>
                 <div className="sim-insights-stack">
                   {projectedFinancials.insights.length === 0 ? (
-                    <p className="field-hint">Adjust sliders in the sidebar to compare deterministic outcomes.</p>
+                    <p className="field-hint">Move the sliders on the left to test &quot;what if&quot; changes without changing your current numbers.</p>
                   ) : (
                     projectedFinancials.insights.map((ins, idx) => (
                       <div key={idx} className={`insight-alert ${ins.type}`}>
