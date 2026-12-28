@@ -868,10 +868,30 @@ button:disabled {
 .toolbar-notice {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   color: #34d399;
   font-size: 0.78rem;
   font-weight: 600;
+}
+
+.toolbar-undo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+  color: #e2e8f0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  margin-left: 2px;
+}
+
+.toolbar-undo-btn:hover {
+  background: rgba(16, 185, 129, 0.28);
+  color: #ffffff;
 }
 
 .toolbar-err {

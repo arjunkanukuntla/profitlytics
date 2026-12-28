@@ -3,9 +3,10 @@ import ReactDOM from 'react-dom/client';
 import { Analytics } from '@vercel/analytics/react';
 import './index.css';
 
-import App from './App.jsx';
 import { SiteHeader, SiteFooter } from './components/SiteChrome.jsx';
 import { HomeSeoSection } from './components/HomeSeoSection.jsx';
+
+const App = lazy(() => import('./App.jsx'));
 import { HOME_META, OG_IMAGE_URL } from './content/siteMeta.js';
 import { LANDING_PAGES } from './content/landingPages.js';
 import { GUIDES, GUIDES_HUB_META } from './content/guides.js';
@@ -162,7 +163,15 @@ function RootRouter() {
           </div>
         )}
         <div className="dashboard-shell">
-          <App />
+          <Suspense
+            fallback={
+              <div className="card" style={{ width: '100%', maxWidth: '1380px', padding: '2rem', textAlign: 'center' }}>
+                <p className="field-hint">Loading calculator...</p>
+              </div>
+            }
+          >
+            <App />
+          </Suspense>
         </div>
         {!isV2Hash && (
           <HomeSeoSection

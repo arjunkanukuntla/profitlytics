@@ -435,7 +435,7 @@ export const Sidebar = ({
 
       <Section id="v2-costs" title="Costs & Free Model">
         <div className="input-group">
-          <span className="field-label-text">User Cost Model</span>
+          <span className="field-label-text">How are free users billed?</span>
           <div className="mode-toggle compact" role="group" aria-label="V2 user cost model">
             <button
               type="button"
@@ -443,7 +443,7 @@ export const Sidebar = ({
               aria-pressed={(c.costModel || 'independent') === 'independent'}
               onClick={() => setCost('costModel', 'independent')}
             >
-              Independent
+              Separate
             </button>
             <button
               type="button"
@@ -451,9 +451,14 @@ export const Sidebar = ({
               aria-pressed={c.costModel === 'included'}
               onClick={() => setCost('costModel', 'included')}
             >
-              Included
+              Base + Paid
             </button>
           </div>
+          <p className="field-hint">
+            {c.costModel === 'included'
+              ? 'Everyone uses free quota first, then paid plans add extra usage on top.'
+              : 'Paid users leave the free pool; only non-paying users incur free usage.'}
+          </p>
         </div>
         <div className="input-grid-2">
           <Field id="v2-free-cost" label="Free User Cost" suffix={`${currencySymbol}/mo`} step={0.05} value={c.freeUserCost} onChange={(v) => setCost('freeUserCost', v)} />

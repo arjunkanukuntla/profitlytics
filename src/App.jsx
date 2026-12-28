@@ -1,5 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
-import AdvancedApp from './AdvancedApp.jsx';
+import React, { useState, useMemo, useEffect, useRef, Suspense, lazy } from 'react';
 import { ProfitlyticsLogo } from './components/ProfitlyticsLogo.jsx';
 import {
   BarChart3,
@@ -22,16 +21,8 @@ import {
   Lightbulb,
   DollarSign,
   CheckCircle2,
+  Undo2,
 } from 'lucide-react';
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Tooltip,
-  Legend,
-} from 'chart.js';
-import { Bar } from 'react-chartjs-2';
 import {
   CURRENCIES,
   FEE_PRESETS,
@@ -51,9 +42,15 @@ import {
   buildV1Csv,
 } from './utils/shareState.js';
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
+const AdvancedApp = lazy(() => import('./AdvancedApp.jsx'));
+const V1BreakdownChart = lazy(() => import('./components/V1BreakdownChart.jsx'));
 
 const STORAGE_KEY = 'profitlytics_data';
+
+function pickAlternateCurrency(baseCode, currentTarget) {
+  if (currentTarget && currentTarget !== baseCode) return currentTarget;
+  return baseCode === 'USD' ? 'INR' : 'USD';
+}
 
 function mergeSavedV1(raw) {
   if (!raw || typeof raw !== 'object') return structuredClone(DEFAULT_V1_STATE);
@@ -227,8 +224,16 @@ const App = () => {
   const [expandedAnnualId, setExpandedAnnualId] = useState(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [activePresetId, setActivePresetId] = useState('');
+  const [presetUndo, setPresetUndo] = useState(null);
   const fileInputRef = useRef(null);
   const exportMenuRef = useRef(null);
+  const noticeTimerRef = useRef(null);
+  const undoTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    clearTimeout(noticeTimerRef.current);
+    clearTimeout(undoTimerRef.current);
+  }, []);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -277,9 +282,10 @@ const App = () => {
     }
   }, [state]);
 
-  const showNotice = (msg) => {
+  const showNotice = (msg, durationMs = 2600) => {
+    clearTimeout(noticeTimerRef.current);
     setToastMsg(msg);
-    setTimeout(() => setToastMsg((prev) => (prev === msg ? '' : prev)), 2600);
+    noticeTimerRef.current = setTimeout(() => setToastMsg((prev) => (prev === msg ? '' : prev)), durationMs);
   };
 
   const currency = getCurrencyByCode(state.currencyCode);
@@ -287,9 +293,32 @@ const App = () => {
   const unitMeta = UNIT_EXAMPLES.find((u) => u.id === state.unitType) || UNIT_EXAMPLES[0];
 
   const applyQuickPreset = (preset) => {
-    setState(mergeSavedV1({ ...structuredClone(DEFAULT_V1_STATE), ...preset.state }));
+    const prevSnapshot = { state: structuredClone(state), activePresetId };
+    const nextMerged = mergeSavedV1({ ...structuredClone(DEFAULT_V1_STATE), ...preset.state });
+    nextMerged.targetCurrencyCode = pickAlternateCurrency(nextMerged.currencyCode, nextMerged.targetCurrencyCode);
+    setState(nextMerged);
     setActivePresetId(preset.id);
-    showNotice(`Loaded ${preset.label} example`);
+    setPresetUndo(prevSnapshot);
+    clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = setTimeout(() => setPresetUndo(null), 10000);
+    showNotice(`Loaded ${preset.label} example`, 10000);
+  };
+
+  const handleUndoPreset = () => {
+    if (!presetUndo) return;
+    clearTimeout(undoTimerRef.current);
+    setState(presetUndo.state);
+    setActivePresetId(presetUndo.activePresetId);
+    setPresetUndo(null);
+    showNotice('Restored previous model');
+  };
+
+  const handleCurrencyChange = (nextCode) => {
+    setState((prev) => ({
+      ...prev,
+      currencyCode: nextCode,
+      targetCurrencyCode: pickAlternateCurrency(nextCode, prev.targetCurrencyCode),
+    }));
   };
 
   const updateField = (field, value) => {
@@ -425,6 +454,8 @@ const App = () => {
     const fresh = structuredClone(DEFAULT_V1_STATE);
     setState(fresh);
     setActivePresetId('');
+    setPresetUndo(null);
+    clearTimeout(undoTimerRef.current);
     setSimPriceChange(0);
     setSimConvChange(0);
     setSimChurnChange(0);
@@ -628,32 +659,20 @@ const App = () => {
     };
   }, [state.mode, state.totalUsers, financials, currency.symbol, unitMeta.plural]);
 
-  const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: { display: false },
-      tooltip: {
-        callbacks: {
-          label: (ctx) => `${currency.symbol}${Number(ctx.parsed.y).toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
-        },
-      },
-    },
-    scales: {
-      x: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { display: false } },
-      y: {
-        ticks: { color: '#94a3b8', callback: (v) => formatCompactMoney(v, currency.symbol) },
-        grid: { color: 'rgba(255,255,255,0.06)' },
-      },
-    },
-  };
-
   if (isV2Mode) {
     return (
-      <AdvancedApp
-        onBack={closeV2}
-        v1Data={{ ...state, currency, financials }}
-      />
+      <Suspense
+        fallback={
+          <div className="card" style={{ width: '100%', maxWidth: '1380px', padding: '2.5rem', textAlign: 'center' }}>
+            <p className="field-hint">Loading V2 Studio...</p>
+          </div>
+        }
+      >
+        <AdvancedApp
+          onBack={closeV2}
+          v1Data={{ ...state, currency, financials }}
+        />
+      </Suspense>
     );
   }
 
@@ -698,7 +717,7 @@ const App = () => {
               <select
                 id="v1-currency"
                 value={state.currencyCode}
-                onChange={(e) => updateField('currencyCode', e.target.value)}
+                onChange={(e) => handleCurrencyChange(e.target.value)}
               >
                 {CURRENCIES.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -1321,7 +1340,13 @@ const App = () => {
             {toastMsg && (
               <span className="toolbar-notice" role="status">
                 <Check size={14} aria-hidden="true" />
-                {toastMsg}
+                <span>{toastMsg}</span>
+                {presetUndo && (
+                  <button type="button" className="toolbar-undo-btn" onClick={handleUndoPreset}>
+                    <Undo2 size={12} aria-hidden="true" />
+                    <span>Undo</span>
+                  </button>
+                )}
               </span>
             )}
             <button type="button" className="tool-chip-btn" onClick={handleShareLink}>
@@ -1470,7 +1495,9 @@ const App = () => {
                 )}
               </div>
               <div className="chart-container">
-                <Bar data={chartData} options={chartOptions} />
+                <Suspense fallback={<p className="field-hint" style={{ paddingTop: '2rem', textAlign: 'center' }}>Loading chart...</p>}>
+                  <V1BreakdownChart data={chartData} currencySymbol={currency.symbol} />
+                </Suspense>
               </div>
             </div>
 

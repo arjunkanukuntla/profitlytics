@@ -27,7 +27,7 @@ export const RevenueBreakdown = ({ calc, currencySymbol }) => {
     <section className="card v2-panel">
       <div className="v2-panel-header">
         <h3 className="v2-panel-title">Revenue &amp; Cost Waterfall</h3>
-        <span className="field-hint">Cost model: {calc.costModel === 'included' ? 'Included' : 'Independent'}</span>
+        <span className="field-hint">Cost model: {calc.costModel === 'included' ? 'Base + Paid' : 'Separate'}</span>
       </div>
 
       <div className="waterfall-stack tabular-nums">

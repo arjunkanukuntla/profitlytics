@@ -61,10 +61,10 @@ export const HomeSeoSection = ({ onNavigate, onOpenV2 }) => {
             </p>
             <ul className="seo-list">
               <li>
-                <strong>Independent:</strong> Paid users leave the free pool. Only unassigned free users pay baseline free usage, while paid tiers incur their tier-specific units.
+                <strong>Separate (Independent):</strong> Paid users leave the free pool. Only unassigned free users pay baseline free usage, while paid tiers incur their tier-specific units.
               </li>
               <li>
-                <strong>Included:</strong> The entire audience pool incurs baseline free usage first, and paid tiers add tier-specific usage on top. Useful when every signup triggers onboarding compute or carries an always-on free quota.
+                <strong>Base + Paid (Included):</strong> The entire audience pool incurs baseline free usage first, and paid tiers add tier-specific usage on top. Useful when every signup triggers onboarding compute or carries an always-on free quota.
               </li>
             </ul>
             <a
